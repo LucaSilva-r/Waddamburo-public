@@ -283,6 +283,55 @@ public sealed class TaikoScoreTests
         [new ChartEffectPoint(TimeSpan.Zero, false), new ChartEffectPoint(TimeSpan.FromSeconds(goGoFrom), true)], [],
         [new PlayableLongNote(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(12), PlayableLongNoteKind.Balloon, 10)]);
 
+    /// <summary>Values and note counts of real charts, from Nijiiro's own song table.</summary>
+    [Theory]
+    [InlineData(TaikoCourse.Oni, 523, 0, 0, 1920)]
+    [InlineData(TaikoCourse.Easy, 121, 17, 4.87804, 8230)]
+    [InlineData(TaikoCourse.Normal, 154, 27, 5.85365, 6450)]
+    [InlineData(TaikoCourse.Hard, 283, 34, 3.90243, 3510)]
+    public void NijiirosNoteValueIsWorkedOutFromTheChart(TaikoCourse course, int notes, int balloon, double roll, int expected)
+    {
+        PlayableLongNote[] longNotes = [
+            .. balloon > 0 ? [new PlayableLongNote(TimeSpan.Zero, TimeSpan.FromSeconds(1), PlayableLongNoteKind.Balloon, balloon)] : Array.Empty<PlayableLongNote>(),
+            .. roll > 0 ? [new PlayableLongNote(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2 + roll), PlayableLongNoteKind.Roll, 0)] : Array.Empty<PlayableLongNote>()];
+        var chart = chartWithNotes(notes) with { LongNotes = [.. longNotes] };
+        Assert.Equal(expected, TaikoScore.NijiiroNoteScore(chart, course));
+        Assert.Equal(1230, TaikoScore.NijiiroNoteScore(chart with { NijiiroNoteScore = 1230 }, course)); // the table's own
+    }
+
+    [Fact]
+    public void NijiirosRulesGiveEveryNoteTheSame()
+    {
+        var chart = chartWithNotes(150) with
+        {
+            NoteScore = 1930, ScoreInit = 1000, ScoreDiff = 100,
+            LongNotes = [new PlayableLongNote(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), PlayableLongNoteKind.Balloon, 2)],
+        };
+        var score = new TaikoScore(chart);
+        for (var index = 0; index < 150; index++)
+            score.Apply(judgement(index, index == 0 ? TaikoHitResult.Good : TaikoHitResult.Great, big: index == 1), TimeSpan.Zero);
+        score.Apply(judgement(1, TaikoHitResult.Great, big: true, completed: true), TimeSpan.Zero);
+        Assert.Equal(970 + 149 * 1930, score.Arcade);
+        for (var hit = 1; hit <= 2; hit++)
+            score.Apply(new TaikoLongNoteProgress(0, chart.LongNotes[0], hit, hit == 2), TimeSpan.FromSeconds(1));
+        Assert.Equal(970 + 149 * 1930 + 200, score.Arcade);
+    }
+
+    /// <summary>A Nijiiro song newer than Green has filler for Green's rates: scored as a chart without any.</summary>
+    [Fact]
+    public void NijiirosFillerRatesAreEstimated()
+    {
+        var chart = chartWithNotes(100) with { ScoreInit = 540, ScoreDiff = 125 };
+        long first(PlayableChart played)
+        {
+            var score = new TaikoScore(played);
+            score.Apply(judgement(0, TaikoHitResult.Great), TimeSpan.Zero);
+            return score.Arcade;
+        }
+        Assert.Equal(540, first(chart));
+        Assert.Equal(first(chart with { ScoreInit = null, ScoreDiff = null }), first(chart with { NijiiroNoteScore = 9000 }));
+    }
+
     private static TaikoScore play(PlayableChart chart, (int Note, TaikoHitResult Result)[] mistakes, int balloonHits = 10)
     {
         var score = new TaikoScore(chart);

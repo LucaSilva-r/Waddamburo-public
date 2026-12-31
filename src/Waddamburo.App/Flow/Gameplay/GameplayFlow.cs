@@ -222,6 +222,10 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         // player's lane, so each plays a balloon of its own instead.
         else if (_play.Charts.Length == 2 && request.Players.Length == 2 && request.Players[0].Course != request.Players[1].Course)
             _play.Charts = [.. _play.Charts.Select(TaikoPlayOptions.KusudamaAsBalloons)];
+        // The arcade score by the rules of the game on screen (a dan course's is ranked: always the charts' own).
+        if (Shell.Arcade.ArcadeScore && Shell.Frontend.NoteScores)
+            _play.Charts = [.. _play.Charts.Select((chart, lane) => players.ElementAtOrDefault(lane) is { } player && chart.Segments.IsEmpty
+                ? chart with { NoteScore = TaikoScore.NijiiroNoteScore(chart, player.Course) } : chart)];
         Shell.Gameplay.Options = [.. players.Select(static player => player.Options)];
         var active = Shell.Active;
         if (_song is not null)

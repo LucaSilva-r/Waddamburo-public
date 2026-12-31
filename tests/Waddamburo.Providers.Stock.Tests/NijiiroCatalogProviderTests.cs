@@ -131,11 +131,11 @@ public sealed class NijiiroCatalogProviderTests
             var key = RandomNumberGenerator.GetBytes(32);
             var keys = NijiiroKeys.Parse(Convert.ToHexString(key), null);
             File.WriteAllBytes(Path.Combine(data, "datatable", "musicinfo.bin"), encrypt(key, gzip(
-                """{"items":[{"id":"abc","genreNo":3,"starEasy":2,"starMania":8},{"id":"nosound","genreNo":0}]}""")));
+                """{"items":[{"id":"abc","genreNo":3,"starEasy":2,"starMania":8,"shinutiMania":1230,"shinutiManiaDuet":1240},{"id":"nosound","genreNo":0}]}""")));
             File.WriteAllBytes(Path.Combine(data, "datatable", "wordlist.bin"), gzip(
                 """{"items":[{"key":"song_abc","japaneseText":"テスト","englishUsText":"Test"}]}"""));
             File.WriteAllBytes(Path.Combine(data, "fumen", "abc", "abc_e.bin"), []);
-            File.WriteAllBytes(Path.Combine(data, "fumen", "abc", "abc_m.bin"), []);
+            File.WriteAllBytes(Path.Combine(data, "fumen", "abc", "abc_m.bin"), StockCatalogProviderTests.OneNoteFumen());
             File.WriteAllBytes(Path.Combine(data, "sound", "song_abc.nus3bank"), []);
 
             var read = Assert.Single(new NijiiroCatalogProvider(install, keys: keys).ReadMusicEntries());
@@ -152,6 +152,10 @@ public sealed class NijiiroCatalogProviderTests
             Assert.Equal([TaikoCourse.Easy, TaikoCourse.Oni], song.Charts.Select(static chart => chart.Course!.Value));
             Assert.Equal([2, 8], song.Charts.Select(static chart => chart.Level!.Value));
             Assert.Equal("Vocaloid", Assert.Single(contribution.Categories).Name);
+            // What the table says a note is worth, alone and in a two player chart.
+            var oni = song.Charts[1];
+            Assert.Equal(1230, (await provider.LoadChartAsync(oni.Key, oni.ChartAsset)).NijiiroNoteScore);
+            Assert.Equal(1240, (await provider.LoadChartAsync(oni.Key, oni.DuetChartAssets[0])).NijiiroNoteScore);
             // After a scan the screens' songs come from what it found, the same as from the files.
             var again = Assert.Single(provider.ReadMusicEntries());
             Assert.Equal((read.Id, 2, 8), (again.Id, again.Stars[0], again.Stars[3]));

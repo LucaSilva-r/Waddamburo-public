@@ -22,6 +22,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     private const int MaximumMeasures = 16_384;
     private const int MaximumNotes = 1_000_000;
     private const string Courses = "enhmx";
+    private static readonly string[] NoteScoreFields = ["shinutiEasy", "shinutiNormal", "shinutiHard", "shinutiMania", "shinutiUra"];
     private static readonly string[] StarFields = ["starEasy", "starNormal", "starHard", "starMania", "starUra"];
     private static readonly string[] BranchFields = ["branchEasy", "branchNormal", "branchHard", "branchMania", "branchUra"];
     private static readonly string[] PartSets = ["", "1"];
@@ -35,6 +36,8 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     public NijiiroKeys Keys => _keys;
     private readonly NijiiroKeys _keys;
     private Dictionary<string, int[]> _stars = [];
+    // What a note of each course is worth, alone and for two players (their charts can differ); 0 = not said.
+    private Dictionary<string, (int[] Solo, int[] Duet)> _noteScores = [];
 
     /// <param name="folder">The installation, its <c>Data/x64</c>, or its <c>fumen</c> folder.</param>
     /// <param name="id">The provider id (default "nijiiro").</param>
@@ -173,6 +176,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         var songs = new List<SongDescriptor>();
         var categories = new SortedDictionary<int, List<SongKey>>();
         var stars = new Dictionary<string, int[]>(StringComparer.Ordinal);
+        var noteScores = new Dictionary<string, (int[], int[])>(StringComparer.Ordinal);
         var playable = new Dictionary<string, bool[]>(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < music.Count; index++)
@@ -192,6 +196,9 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             }
             var key = new SongKey(Source, id);
             var levels = new int[Courses.Length];
+            int[] noteScore(string suffix) => [.. NoteScoreFields.Select(field =>
+                entry.TryGetProperty(field + suffix, out var each) && each.TryGetInt32(out var points) && points is > 0 and <= 1_000_000 ? points : 0)];
+            noteScores[id] = (noteScore(""), noteScore("Duet"));
             var charts = new List<SongChartDescriptor>();
             for (var course = 0; course < Courses.Length; course++)
             {
@@ -246,6 +253,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             list.Add(key);
         }
         _stars = stars;
+        _noteScores = noteScores;
         s_playable[_root] = playable;
         progress?.Report(new CatalogScanProgress(Id, "complete", music.Count, music.Count));
         return ValueTask.FromResult(new SongCatalogContribution(
@@ -499,9 +507,12 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             throw new InvalidDataException("The selected fumen exceeds the chart-size limit.");
         var bytes = unpack(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false), table: false);
         var course = Courses.IndexOf(letter, StringComparison.Ordinal);
+        var (solo, duet) = _noteScores.GetValueOrDefault(id);
+        var score = (asset.StableId.Split(':').Length > 3 ? duet : solo)?[course] ?? 0;
         return FumenChartReader.Read(bytes, chart, MaximumMeasures, MaximumNotes) with
         {
             Level = _stars.TryGetValue(id, out var levels) && levels[course] > 0 ? levels[course] : null,
+            NijiiroNoteScore = score > 0 ? score : null,
         };
     }
 

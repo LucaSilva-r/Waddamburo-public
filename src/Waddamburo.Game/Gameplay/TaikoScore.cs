@@ -44,6 +44,9 @@ public sealed class TaikoScore
     {
         _chart = chart ?? throw new ArgumentNullException(nameof(chart));
         _goodWindow = goodWindow;
+        // Nijiiro's songs newer than Green carry the same filler in place of Green's rates: estimated instead.
+        if (chart.NijiiroNoteScore is not null && (chart.ScoreInit, chart.ScoreDiff) is (540, 125) or (660, 162) or (590, 140) or (420, 90))
+            chart = chart with { ScoreInit = null, ScoreDiff = null };
         if (chart.ScoreInit is null && chart.ScoreDiff is > int.MaxValue / 4)
             throw new ArgumentOutOfRangeException(nameof(chart), "SCOREDIFF is too large to derive SCOREINIT.");
         var estimated = chart.ScoreInit is null && chart.ScoreDiff is null ? estimateRates(chart.OnRoute(ChartBranch.Normal)) : (Init: 0, Diff: 0);
@@ -54,7 +57,7 @@ public sealed class TaikoScore
         ArgumentOutOfRangeException.ThrowIfNegative(_step);
         _songs = [.. chart.Segments.Select(static song =>
         {
-            var rates = new TaikoScore(song.Source);
+            var rates = new TaikoScore(song.Source with { NijiiroNoteScore = null }); // a course's score is ranked: as a server scores it
             return (song.Start, rates._base, rates._step);
         })];
         if (_songs.Length > 0)
@@ -122,7 +125,7 @@ public sealed class TaikoScore
         return Math.Max(Shown, (long)Math.Round(250_000 * combo + 750_000 * accuracy));
     }
 
-    /// <summary>The score by the chart's own rules (its SCOREINIT/SCOREDIFF, or 真打).</summary>
+    /// <summary>The score by the chart's own rules (its SCOREINIT/SCOREDIFF, 真打, or Nijiiro's).</summary>
     public long Arcade { get; private set; }
     public int Combo { get; private set; }
     public int RollHits { get; private set; }
@@ -180,6 +183,13 @@ public sealed class TaikoScore
         _hits += share;
         _comboPoints += comboPoints(judgement.HitObject, Combo + 1) * share;
 
+        if (_chart.NoteScore is { } each)
+        {
+            Arcade += result == TaikoHitResult.Good ? (each + 19) / 20 * 10 : each;
+            Combo++;
+            return true;
+        }
+
         // 真打: the same value for every hit, a Good half of it rounded up to ten; no bonuses.
         if (_chart.ShinuchiBase is { } shinuchi)
         {
@@ -224,7 +234,7 @@ public sealed class TaikoScore
         var points = progress.Note.IsBalloon
             ? progress.IsPopped ? 5000L : 300L
             : progress.Note.Kind == PlayableLongNoteKind.BigRoll ? 200L : 100L;
-        Arcade += goGo && _chart.ShinuchiBase is null ? points * 6 / 5 : points;
+        Arcade += _chart.NoteScore is not null ? 100 : goGo && _chart.ShinuchiBase is null ? points * 6 / 5 : points;
         Shown = shown();
         return Arcade != previous;
     }
@@ -236,6 +246,36 @@ public sealed class TaikoScore
 
     private static long truncateToTen(long numerator, long denominator) =>
         numerator / (denominator * 10) * 10;
+
+    /// <summary>
+    /// What a note is worth by Nijiiro's rules (<see cref="PlayableChart.NoteScore"/>): its table's value for its own songs,
+    /// else worked out as that table is. Every note Great, every balloon popped and the drumrolls hit at a fair pace come to
+    /// just over 1,000,000.
+    /// </summary>
+    /// <remarks>
+    /// The pace, 16.84 hits a second on Oni and Ura and less on the easier courses, was fitted to V8.18's table: worked out
+    /// from the charts alone, 92% of its 3,614 values come out exact and 99.6% within ten points.
+    /// </remarks>
+    public static int NijiiroNoteScore(PlayableChart chart, TaikoCourse course)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        if (chart.NijiiroNoteScore is { } known)
+            return known;
+        var route = chart.HitObjects.Any(static note => note.Branch is null or ChartBranch.Master) ? ChartBranch.Master : ChartBranch.Normal;
+        var notes = chart.HitObjects.Count(note => PlayableChart.IsOn(note.Branch, route));
+        if (notes == 0)
+            return 10;
+        var pace = 16.84 * course switch
+        {
+            TaikoCourse.Easy => 0.4,
+            TaikoCourse.Normal => 0.5,
+            TaikoCourse.Hard => 2 / 3d,
+            _ => 1,
+        };
+        var hits = chart.LongNotes.Where(note => PlayableChart.IsOn(note.Branch, route)).Sum(note => note.IsBalloon ? note.RequiredHits
+            : (long)Math.Round((note.EndTime - note.StartTime).TotalSeconds * pace, MidpointRounding.AwayFromZero));
+        return (int)Math.Max(10, (1_000_000 - 100 * hits + notes * 10 - 1) / (notes * 10) * 10);
+    }
 
     private static (int Init, int Diff) estimateRates(PlayableChart chart)
     {

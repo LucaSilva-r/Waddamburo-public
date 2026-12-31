@@ -415,7 +415,8 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # arcade_score (also in the Settings menu): songs and results show each chart's own arcade score. Records and
+        # arcade_score (also in the Settings menu): songs and results show the arcade's own score, by Green's rules or on
+        # Nijiiro's screens by Nijiiro's (one value a note, about 1,000,000 for a perfect play). Records and
         # leaderboards always use the score out of 1,000,000.
         arcade_score = false
 

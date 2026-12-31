@@ -291,6 +291,8 @@ public sealed class StockCatalogProviderTests
 
     // Big-endian fumen: 520-byte header (measure count at 0x200), 40-byte measures, three
     // branches (normal carries the notes), 24-byte notes plus 8 bytes after rolls.
+    internal static byte[] OneNoteFumen() => Fumen(new Measure(120, 0, [N(1, 0)], Thresholds: [-1, -1, -1, -1, -1, -1]));
+
     private static byte[] Fumen(params Measure[] measures)
     {
         using var stream = new MemoryStream();

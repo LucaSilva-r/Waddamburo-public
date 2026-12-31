@@ -155,6 +155,7 @@ public readonly record struct TaikoPlayOptions(bool Shinuchi, int SpeedIndex, bo
             Level = chart.Level,
             ScoreInit = chart.ScoreInit,
             ScoreDiff = chart.ScoreDiff,
+            NijiiroNoteScore = chart.NijiiroNoteScore,
             Branching = chart.Branching,
             GaugeRatios = chart.GaugeRatios,
             Effects = chart.Effects,

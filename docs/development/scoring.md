@@ -195,6 +195,26 @@ with combo:
 **Status: not implemented.** Where the stock charts keep the 真打 base is not known yet (the fumen
 note's second 16-bit field is taken as step × 4).
 
+### Nijiiro (AC16) scoring
+
+Shown with `arcade_score` on Nijiiro's screens, for songs of every library (never kept or ranked):
+
+- Every Great is one value per chart; a Good is half of it, rounded up to ten as in 真打 (W1).
+- No combo growth, 100-combo bonus, Go-Go factor or big-note bonus.
+- Every drumroll, balloon and kusudama hit is 100; popping gives nothing more.
+- Ceiling = `max combo × value + balloon hits × 100` (W1), plus the drumrolls.
+
+The value is not in the fumen. Nijiiro's song table keeps it (`shinuti<Course>`, `...Duet` for two players), with the
+notes, drumroll seconds and balloon hits it came from, which gives the rule for any other chart:
+`(1,000,000 − 100 × balloon hits − 100 × drumroll hits) ÷ notes`, rounded up to ten, each drumroll taken at 16.84 hits
+a second on Oni and Ura, ×2/3 on Hard, ×1/2 on Normal, ×0.4 on Easy. Worked out from the charts alone this gives 3,310 of
+V8.18's 3,614 values exactly and 3,598 within ten; the rest are mostly charts with huge balloons.
+
+Nijiiro's songs newer than Green keep one filler per course in the fumen's own score fields (540/125, 660/162, 590/140,
+420/90). By Green's rules those are estimated like a TJA without `SCOREINIT`.
+
+**Status: implemented** (`TaikoScore.NijiiroNoteScore`, `PlayableChart.NoteScore`).
+
 ## Soul gauge (W2, W3, F)
 
 - **Scale:** 10,000 points internally, never below 0 or above 10,000. One segment is 200 points,
