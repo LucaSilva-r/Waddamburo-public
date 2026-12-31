@@ -1,7 +1,10 @@
 # Custom TJA provider
 
 `Waddamburo.Providers.Tja` is the read-only catalog adapter for user-supplied TJA
-libraries. Configure it with one absolute library root and a stable provider ID.
+libraries. Configure it with one absolute library root and a stable provider ID;
+several folders (`tja_folder`, split by `|`) are one provider each, joined by
+`MergedCatalogProvider`: the first folder wins a song that lies at the same place in
+several, and a chart file identical to an earlier folder's is that folder's song.
 It recursively discovers `.tja` files without traversing symbolic-link directories
 and publishes one validated contribution through the shared catalog interface.
 

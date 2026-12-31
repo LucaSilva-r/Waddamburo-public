@@ -803,7 +803,7 @@ internal sealed partial class GameShell : IDisposable
             Dan.Load(new Waddamburo.Features.Dan.DanLibrary(snapshot, ChartHashes, Assets.LoadChartAsync),
                 new Waddamburo.Features.Dan.OnlineDanCourses(options.ScoresPath is { } scores
                     ? Path.Combine(Path.GetDirectoryName(scores)!, "dan-courses.json") : null, Online.UpdateGate.Server(Arcade), Arcade.ServerInsecure),
-                new Waddamburo.Features.Dan.TjaDanCourses(Arcade.TjaFolder ?? options.TjaRoot, Waddamburo.Providers.Tja.TjaCatalogProvider.RelativeChartPath));
+                new Waddamburo.Features.Dan.TjaDanCourses(Arcade.TjaFolders(options.TjaRoot), Waddamburo.Providers.Tja.TjaCatalogProvider.RelativeChartPath));
             Events = WhileLoading(() => new Waddamburo.Features.Events.EventsModule(Online.UpdateGate.Server(Arcade), Arcade.ServerInsecure));
 
             _boot.Begin("I/O");

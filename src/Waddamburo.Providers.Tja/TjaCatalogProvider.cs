@@ -237,6 +237,10 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
         return ValueTask.FromResult(stream);
     }
 
+    /// <summary>The song's charts by their files' content (<see cref="MergedCatalogProvider.Content"/>): the same wherever the files lie.</summary>
+    public static string Content(SongDescriptor song) =>
+        song.Charts.IsEmpty ? song.Key.StableId : string.Join('|', song.Charts.Select(static chart => chart.Key.StableId).Order(StringComparer.Ordinal));
+
     /// <summary>A TJA chart's file, relative to its library's folder (null: not a TJA chart).</summary>
     public static string? RelativeChartPath(CatalogAssetKey asset) =>
         asset is not null && TjaChartAssetKeyCodec.IsChart(asset) ? TjaChartAssetKeyCodec.Decode(asset).RelativePath : null;

@@ -11,7 +11,7 @@ internal enum SettingsPage
 {
     Main, General, Game, Video, Lyrics, Drums, Controller, Pads, Buttons, Touch, Io,
     Sound, AudioAdvanced, Display, Scaling, Performance, Skin, SongSelect, Visuals, Stage, Lane, Hud,
-    Libraries, GreenGame, AddSongs, Releases, WiiReleases, NijiiroInstalls, Network, Connection, Coin, Cards, Bookkeeping, Developer
+    Libraries, GreenGame, AddSongs, TjaFolders, Releases, WiiReleases, NijiiroInstalls, Network, Connection, Coin, Cards, Bookkeeping, Developer
 }
 
 /// <summary>

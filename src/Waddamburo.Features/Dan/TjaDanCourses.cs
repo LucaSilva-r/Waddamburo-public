@@ -12,23 +12,26 @@ namespace Waddamburo.Features.Dan;
 /// course. They are unranked: their course hashes start with <see cref="Prefix"/> and never upload, but their bests
 /// are kept locally like any course's. Format: docs/development/custom-tja.md ("Custom dan dojo") and the example file.
 /// </summary>
-/// <param name="tjaRoot">The TJA library (its Dani folder holds the series); null: none.</param>
+/// <param name="tjaRoots">The TJA folders (their Dani folders hold the series; the first one's is created).</param>
 /// <param name="relativePath">A TJA chart asset's path relative to the library (the TJA provider's).</param>
-public sealed class TjaDanCourses(string? tjaRoot, Func<CatalogAssetKey, string?> relativePath) : IDanCourseProvider
+public sealed class TjaDanCourses(IReadOnlyList<string> tjaRoots, Func<CatalogAssetKey, string?> relativePath) : IDanCourseProvider
 {
     public IReadOnlyList<DanSeries> Saved => [];
 
     public async Task<IReadOnlyList<DanSeries>> LoadAsync(DanLibrary library)
     {
         var series = new List<DanSeries>();
-        try
-        {
-            series.AddRange(await LoadAsync(tjaRoot, library.Snapshot, library.Hashes, library.LoadChart, relativePath).ConfigureAwait(false));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Console.WriteLine($"Custom dan courses not loaded: {exception.Message}");
-        }
+        foreach (var root in tjaRoots)
+            try
+            {
+                // A series is known by its file's name: the first folder's stands.
+                series.AddRange((await LoadAsync(root, root == tjaRoots[0], library.Snapshot, library.Hashes, library.LoadChart, relativePath).ConfigureAwait(false))
+                    .Where(found => series.All(listed => listed.Id != found.Id)).ToArray());
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                Console.WriteLine($"Custom dan courses not loaded: {exception.Message}");
+            }
 
         var courses = new List<DanCourse>();
         foreach (var group in library.Snapshot.Songs.Values.Where(song => song.Dan is not null)
@@ -76,13 +79,13 @@ public sealed class TjaDanCourses(string? tjaRoot, Func<CatalogAssetKey, string?
     public const string FolderName = "Dani";
 
     /// <summary>The series in <paramref name="tjaRoot"/>/Dani, their songs matched against the library.</summary>
-    private static async Task<List<DanSeries>> LoadAsync(string? tjaRoot, SongCatalogSnapshot snapshot, ChartHashes hashes,
+    private static async Task<List<DanSeries>> LoadAsync(string tjaRoot, bool create, SongCatalogSnapshot snapshot, ChartHashes hashes,
         Func<ChartKey, CatalogAssetKey, CancellationToken, ValueTask<PlayableChart>> loadChart, Func<CatalogAssetKey, string?> relativePath)
     {
-        if (tjaRoot is null || !Directory.Exists(tjaRoot))
-            return [];
         var folder = Path.Combine(tjaRoot, FolderName);
-        try
+        if (!Directory.Exists(create ? tjaRoot : folder))
+            return [];
+        if (create) try
         {
             Directory.CreateDirectory(folder);
             // Written every start, so they follow the game's version (the player's own .json files are never touched).
@@ -194,6 +197,11 @@ public sealed class TjaDanCourses(string? tjaRoot, Func<CatalogAssetKey, string?
                     if (relativePath(chart.ChartAsset) is { } relative
                         && string.Equals(Path.GetFullPath(Path.Combine(tjaRoot, relative)), wanted, StringComparison.OrdinalIgnoreCase))
                         return (song, chart);
+            // The same file may be listed from another TJA folder: its chart keys start with the file's hash.
+            if (File.Exists(wanted) && Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(wanted))).ToLowerInvariant() + ":" is var content)
+                foreach (var song in snapshot.Songs.Values.Where(static song => song.Key.Source == SongSourceKind.Tja && song.Dan is null))
+                    if (song.Charts.FirstOrDefault(chart => (int?)chart.Course == course && chart.Key.StableId.StartsWith(content, StringComparison.Ordinal)) is { } copy)
+                        return (song, copy);
             Console.WriteLine($"Custom dan: no {path} ({course}) in the TJA library.");
             return null;
         }

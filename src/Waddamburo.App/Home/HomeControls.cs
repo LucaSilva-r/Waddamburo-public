@@ -699,6 +699,24 @@ internal sealed class HomeControls : IDisposable
         return arcade;
     }
 
+    /// <summary>
+    /// A folder of custom songs added to those set. <paramref name="standard"/> (custom_songs), used while none is set, stays
+    /// among them when it has charts. One already listed, by itself or by a folder around it, is told to <paramref name="warn"/>.
+    /// </summary>
+    public static ArcadeSettings AddTjaFolder(ArcadeSettings arcade, string folder, string standard, Action<string> warn)
+    {
+        static string full(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar;
+        IEnumerable<string> set = arcade.TjaFolder is not null ? arcade.TjaFolders(standard)
+            : Directory.Exists(standard) && Directory.EnumerateFiles(standard, "*.tja", new EnumerationOptions { RecurseSubdirectories = true }).Any()
+                ? [standard] : [];
+        if (set.FirstOrDefault(known => full(folder).StartsWith(full(known), StringComparison.Ordinal)) is { } listed)
+        {
+            warn(Strings.T("library.already_in", listed));
+            return arcade;
+        }
+        return arcade with { TjaFolder = ArcadeSettings.JoinFolders([.. set, folder]) };
+    }
+
     // A layout picked in the pause menu: the active one changes (saved with the settings), the song takes it at once,
     // and Edit/New open the layout editor on it.
     private void layoutAction(HomeMenuAction action, string? name)

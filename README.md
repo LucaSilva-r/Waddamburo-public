@@ -125,7 +125,7 @@ To change keys or set up a controller or MIDI drum, open **Escape → Settings �
 Open **Escape → Settings** to change language, volume, graphics, controls, and timing.
 See the [settings map](docs/settings-map.md) for all sections and submenus.
 
-- **Songs:** choose your TJA or osu! library in **Settings → Games & Songs**, or put TJA charts in a
+- **Songs:** choose your TJA folders or osu! library in **Settings → Games & Songs**, or put TJA charts in a
   `custom_songs` folder next to Waddamburo. **Add Songs** there also takes them from a zip, 7z or rar, phones included.
 - **Your files:** settings, scores and skins are in the `waddamburo` folder next to Waddamburo (on a Mac, in
   `~/Library/Application Support/Waddamburo`). Keep it when you move or update the game.

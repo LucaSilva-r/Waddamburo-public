@@ -40,6 +40,7 @@ Use left and right when you aren't editing a value to jump between sections. The
 | Gameplay visuals → Notes & Hit Effects | Go-Go effects, note animation, drum lights, flashes, hit explosions, flying notes, note labels, bar lines and three judgement effects |
 | Gameplay visuals → Score & HUD | Score pop-ups, combo milestones, drumroll counter, gauge flames, soul gauge, score and combo panel, nameplate, song information, end banner and Waiwai effects |
 | Games & Songs → Add Songs | From a zip, 7z or rar (custom TJA songs), Another Taiko Release (PC and Switch), From a PC in Home, Game Files on mobile |
+| Games & Songs → Custom TJA Songs (not on phones) | The TJA folders: add or remove one. Category folders of the same name or title are one. A song in several folders is listed once, from the first; so is the same chart file under another path, which shows in both categories. |
 | Games & Songs → Arcade Releases, Wii / Wii U or Nijiiro | Review, remove or add installations. Delete on an osu! folder in Games & Songs clears that folder. |
 | Network → Devices | Pair devices and transfer libraries |
 | Network → Server Connection | Server, cabinet ID and token status in arcade, connection status, last check, response time and Test Connection |

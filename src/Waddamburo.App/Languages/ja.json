@@ -82,6 +82,7 @@
   "library.no_keys": "ニジイロのファイルは暗号化されていて、キーがないか、合っていません。設定 › ゲームと曲 › 「太鼓の達人 ニジイロ」で入力してください。",
   "library.import_unfinished": "曲の取り込みが終わっていません",
   "library.no_nijiiro_sound": "このビルドの Waddamburo ではニジイロの曲を再生できません。",
+  "library.already_in": "すでにライブラリに入っています：{0}",
   "library.no_official": "太鼓のゲームデータもニジイロもありません。",
 
   "settings.language": "言語",
@@ -828,6 +829,10 @@
   "service.reset_to_default": "初期設定に戻す",
   "service.reset_to_default.hint": "このプレイヤーのパッドを、このデバイスの初期設定に戻します。",
   "service.tja_songs": "カスタムTJA曲",
+  "service.tja_songs.hint": "自分のTJA譜面が入っているフォルダーです。",
+  "service.tja_first.hint": "アーカイブから追加した曲はここに入ります。",
+  "service.tja_add": "フォルダーを追加",
+  "service.tja_add.hint": "TJA譜面の入った別のフォルダーを加えます。複数のフォルダーにある曲は、上のフォルダーのものが1曲だけ表示されます。",
   "service.osu_songs": "osu!lazerの曲",
   "service.osu_stable_songs": "osu!stableの曲",
   "osu_found.title": "osu! のライブラリが見つかりました",

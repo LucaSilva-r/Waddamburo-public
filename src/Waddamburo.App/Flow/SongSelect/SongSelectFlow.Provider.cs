@@ -244,7 +244,7 @@ internal sealed partial class SongSelectFlow
                 publishOptions(movie, side);
             // No songs yet: the screen says where they go.
             movie.Publish("songs.total", LumenHostValue.FromNumber(Shell.SongCount));
-            movie.Publish("songs.folder", LumenHostValue.FromString(Shell.Arcade.TjaFolder ?? Shell.Options.TjaRoot));
+            movie.Publish("songs.folder", LumenHostValue.FromString(Shell.Arcade.TjaFolders(Shell.Options.TjaRoot)[0]));
         }
         if (_songRows is null)
         {

@@ -4,7 +4,8 @@ namespace Waddamburo.Catalog;
 /// Several installs of one kind of song (the game's own data from different releases, several Nijiiro dumps) listed as
 /// one library. The sources come newest first, and each share this provider's id: a song several of them have comes
 /// from the first (the newest version of it), and its assets are read from that source. Categories with the same key
-/// are one folder, in the order the newest source lists them, then the songs only older ones have.
+/// are one folder, in the order the newest source lists them, then the songs only older ones have. Several custom song
+/// folders merge the same way, the first in the settings standing for the newest.
 /// </summary>
 public sealed class MergedCatalogProvider : ISongCatalogProvider, ICatalogAssetResolver, IPlayableChartProvider, IChartModFileProvider, IChartUploadPolicyProvider
 {
@@ -26,6 +27,10 @@ public sealed class MergedCatalogProvider : ISongCatalogProvider, ICatalogAssetR
         Source = sources[0].Source;
     }
 
+    /// <summary>What a song is made of, where its key only says where it lies (custom songs): one with the same content as a
+    /// song of an earlier source is that song, listed once, in both sources' folders. Null: the key alone tells.</summary>
+    public Func<SongDescriptor, string>? Content { get; init; }
+
     public CatalogProviderId Id { get; }
 
     public SongSourceKind Source { get; }
@@ -40,6 +45,7 @@ public sealed class MergedCatalogProvider : ISongCatalogProvider, ICatalogAssetR
         var placed = new HashSet<SongKey>();
         var categories = new List<(SongCategoryDescriptor First, List<SongKey> Songs)>();
         var diagnostics = new List<CatalogDiagnostic>();
+        var contents = new Dictionary<string, SongDescriptor>(StringComparer.Ordinal); // the earlier sources' songs
         for (var sourceIndex = 0; sourceIndex < _sources.Length; sourceIndex++)
         {
             var source = _sources[sourceIndex];
@@ -60,8 +66,15 @@ public sealed class MergedCatalogProvider : ISongCatalogProvider, ICatalogAssetR
             }
             progress?.Report(new CatalogScanProgress(Id, "scan", (part + 1) * 1000, _sources.Length * 1000));
             diagnostics.AddRange(contribution.Diagnostics);
+            var same = new Dictionary<SongKey, SongKey>(); // this source's copies of earlier songs
             foreach (var song in contribution.Songs)
             {
+                if (Content is not null && !listed.Contains(song.Key) && contents.TryGetValue(Content(song), out var known)
+                    && (known.AudioAsset is not null || song.AudioAsset is null))
+                {
+                    same[song.Key] = known.Key;
+                    continue;
+                }
                 if (!listed.Add(song.Key))
                 {
                     // A newer install without the song's music (withdrawn: placeholder or none) gives way to an
@@ -76,14 +89,28 @@ public sealed class MergedCatalogProvider : ISongCatalogProvider, ICatalogAssetR
                 foreach (var asset in assets(song))
                     owners[asset.StableId] = source;
             }
+            var earlier = categories.Count;
             foreach (var category in contribution.Categories)
             {
                 var index = categories.FindIndex(existing => existing.First.Key == category.Key);
+                // The player's own folders: "03 Vocaloid", titled Vocaloid, is the other folder's plain "Vocaloid".
+                if (index < 0 && Content is not null)
+                    index = categories.FindIndex(0, earlier, existing => string.Equals(existing.First.Name, category.Name, StringComparison.OrdinalIgnoreCase));
                 if (index < 0)
                     categories.Add((category, []));
-                // A song an older install files elsewhere stays where the newest one put it.
-                categories[index < 0 ? ^1 : index].Songs.AddRange(category.Songs.Where(placed.Add));
+                // One with a genre (its art) over a plain folder.
+                else if (Content is not null && categories[index].First.Genre is null && category.Genre is not null)
+                    categories[index] = (category, categories[index].Songs);
+                var into = categories[index < 0 ? ^1 : index].Songs;
+                // A song an older install files elsewhere stays where the newest one put it; a copy the player filed
+                // elsewhere shows there too.
+                foreach (var key in category.Songs)
+                    if (same.TryGetValue(key, out var original) ? !into.Contains(original) : placed.Add(key))
+                        into.Add(original ?? key);
             }
+            if (Content is not null)
+                foreach (var song in contribution.Songs.Where(song => !same.ContainsKey(song.Key)))
+                    contents.TryAdd(Content(song), song);
         }
         if (songs.Count == 0 && diagnostics.Any(static diagnostic => diagnostic.Code == "MERGED_SOURCE_FAILED"))
             throw new InvalidDataException(diagnostics.First(static diagnostic => diagnostic.Code == "MERGED_SOURCE_FAILED").Message);
@@ -134,6 +161,7 @@ public sealed class MergedCatalogProvider : ISongCatalogProvider, ICatalogAssetR
     private static IEnumerable<CatalogAssetKey> assets(SongDescriptor song) =>
     [
         .. song.AudioAsset is { } audio ? [audio] : Array.Empty<CatalogAssetKey>(),
+        .. song.BackgroundAsset is { } background ? [background] : Array.Empty<CatalogAssetKey>(),
         .. song.WaiwaiComposition is { } composition ? [composition] : Array.Empty<CatalogAssetKey>(),
         .. song.Charts.SelectMany(static chart => chart.DuetChartAssets.Prepend(chart.ChartAsset)),
     ];

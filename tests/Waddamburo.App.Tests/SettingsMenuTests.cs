@@ -11,6 +11,34 @@ public sealed partial class SettingsMenuTests
         Assert.Single(parent.Rows().Where(row => row.Opens != null).Select(row => row.Opens!()), p => Equals(p.Tag, page));
 
     [Fact]
+    public void TjaFoldersAddUp()
+    {
+        var root = Directory.CreateTempSubdirectory("waddamburo-tja-folders-").FullName;
+        try
+        {
+            string at(string name) => Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+            string standard = at("custom_songs"), ese = at("ESE"), mine = at("Mine"), inside = at("ESE/Pop"), alike = at("ESE 2");
+            var warned = 0;
+            ArcadeSettings add(ArcadeSettings settings, string folder) => HomeControls.AddTjaFolder(settings, folder, standard, _ => warned++);
+
+            // The standard folder counts once it has songs.
+            Assert.Equal([ese], add(new(), ese).TjaFolders(standard));
+            File.WriteAllText(Path.Combine(at("custom_songs/Pop"), "a.tja"), "");
+            var two = add(new(), ese);
+            Assert.Equal([standard, ese], two.TjaFolders(standard));
+            Assert.Equal([standard, ese, mine, alike], add(add(two, mine), alike).TjaFolders(standard));
+            Assert.Equal(0, warned);
+            Assert.Equal(two, add(add(two, ese + Path.DirectorySeparatorChar), inside));
+            Assert.Equal(2, warned);
+            Assert.Equal([standard], new ArcadeSettings().TjaFolders(standard));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void CategoriesKeepWaddamburosOptions() => checkCategories(native: true, home: true);
 
     private static void checkCategories(bool native, bool home)

@@ -166,7 +166,7 @@ internal sealed class SongLibraries : IDisposable
     private static SongLibraries load(string dataRoot, ArcadeSettings arcade, string defaultTjaFolder, Action<int>? percent,
         Action? building)
     {
-        var tja = arcade.TjaFolder ?? defaultTjaFolder;
+        var tja = arcade.TjaFolders(defaultTjaFolder);
         var cacheFolder = Path.GetDirectoryName(OpusCache.CacheDirectory)!;
         Directory.CreateDirectory(cacheFolder); // a first start's cache folder (the catalog cache opens a file in it)
         // v1's rowid tables were read with a seek per row; v2 starts clean (the cache is disposable).
@@ -182,8 +182,8 @@ internal sealed class SongLibraries : IDisposable
             WalkInstallations = Interlocked.Exchange(ref Sync.ReceivedLibraries.Changed, false),
         };
         List<(string, string)> problems = [];
-        if (arcade.EveryLibrary && arcade.TjaFolder is not null && !Directory.Exists(tja))
-            problems.Add((tja, "Folder not found"));
+        if (arcade.EveryLibrary && arcade.TjaFolder is not null)
+            problems.AddRange(tja.Where(static folder => !Directory.Exists(folder)).Select(static folder => (folder, "Folder not found")));
         if (arcade.EveryLibrary && !string.IsNullOrEmpty(arcade.OsuFolder) && OsuLazerCatalogProvider.FindDataFolder(arcade.OsuFolder) is null)
             problems.Add((arcade.OsuFolder, "No osu!lazer data in this folder"));
         if (arcade.EveryLibrary && !string.IsNullOrEmpty(arcade.OsuStableFolder) && OsuLazerCatalogProvider.FindStableFolder(arcade.OsuStableFolder) is null)
@@ -191,8 +191,8 @@ internal sealed class SongLibraries : IDisposable
         // Custom TJA is a library of its own; a cabinet has the game's songs only, as the game, unless arcade_libraries
         // is on. TJA libraries mirrored from other devices join it (the local copy of a song wins).
         List<ISongCatalogProvider> tjas = arcade.EveryLibrary
-            ? [.. new[] { tja }.Where(Directory.Exists).Concat(Sync.ReceivedLibraries.Folders("tja").Select(static folder => Path.Combine(folder, "tja")))
-                .Where(Directory.Exists).Select(root => new TjaCatalogProvider(root) { MetadataCache = metadataCache })]
+            ? [.. tja.Concat(Sync.ReceivedLibraries.Folders("tja").Select(static folder => Path.Combine(folder, "tja")))
+                .Where(Directory.Exists).Select(Path.GetFullPath).Distinct(StringComparer.Ordinal).Select(root => new TjaCatalogProvider(root) { MetadataCache = metadataCache })]
             : [];
         // osu!: the folder set in the settings (none: off; the startup offers the installs found), else one
         // mirrored from another device.
@@ -206,7 +206,7 @@ internal sealed class SongLibraries : IDisposable
         var nijiiros = arcade.EveryLibrary || arcade.NijiiroFrontend ? nijiiro(arcade, problems, metadataCache) : [];
         var libraries = new SongLibraries([
             .. arcade.EveryLibrary || nijiiros.Length == 0 ? stock(dataRoot, arcade, problems, metadataCache) : [],
-            .. tjas.Count switch { 0 => [], 1 => tjas, _ => [new MergedCatalogProvider(tjas)] },
+            .. tjas.Count switch { 0 => [], 1 => tjas, _ => [new MergedCatalogProvider(tjas) { Content = TjaCatalogProvider.Content }] },
             .. nijiiros,
             // osu!lazer's native taiko beatmaps and osu!stable's, each a library of its own.
             .. arcade.EveryLibrary && osu is not null ? [new OsuLazerCatalogProvider(osu)] : Array.Empty<ISongCatalogProvider>(),

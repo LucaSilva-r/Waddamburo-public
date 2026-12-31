@@ -982,6 +982,43 @@ public sealed class TjaCatalogProviderTests
         Assert.Throws<ArgumentException>(() => provider.ModchartPath(new(new("foreign"), chart.ChartAsset.StableId)));
     }
 
+    [Fact]
+    public async Task SeveralFoldersAreOneLibrary()
+    {
+        using var first = new TemporaryLibrary();
+        using var second = new TemporaryLibrary();
+        static string chart(string title, string notes = "1") =>
+            $"TITLE:{title}\nBPM:120\nWAVE:song.ogg\nBGIMAGE:back.png\nCOURSE:Oni\n#START\n{notes},\n#END";
+        static void write(TemporaryLibrary library, string folder, string text)
+        {
+            library.WriteText(folder + "/song.tja", text);
+            library.WriteBytes(folder + "/song.ogg", [0]);
+            library.WriteText(folder + "/back.png", text);
+        }
+        write(first, "Pop/Edited", chart("Edited"));
+        write(first, "Pop/Shared", chart("Shared"));
+        write(second, "Pop/Edited", chart("Edited, older", "2")); // at the same place: the first folder's stands
+        write(second, "Best of/My copy", chart("Shared")); // the same file elsewhere: one song, in both folders
+        write(second, "Pop/Mine", chart("Mine"));
+        write(first, "Vocaloid/One", chart("One"));
+        write(second, "03 Vocaloid/Two", chart("Two")); // another folder name, the same title: one folder, with the titled one's genre
+        second.WriteText("03 Vocaloid/box.def", "#TITLE:Vocaloid\n#GENRE:VOCALOID\n");
+        var merged = new MergedCatalogProvider([new TjaCatalogProvider(first.Path), new TjaCatalogProvider(second.Path)]) { Content = TjaCatalogProvider.Content };
+
+        var contribution = await merged.ScanAsync(null, CancellationToken.None);
+
+        Assert.Equal(["Edited", "Mine", "One", "Shared", "Two"], contribution.Songs.Select(static song => song.Title.Primary).Order());
+        var titles = contribution.Songs.ToDictionary(static song => song.Key, static song => song.Title.Primary);
+        Assert.Equal(["Best of: Shared", "Pop: Edited Shared Mine", "Vocaloid:VOCALOID One Two"], contribution.Categories.OrderBy(static category => category.Name)
+            .Select(category => $"{category.Name}:{category.Genre} {string.Join(' ', category.Songs.Select(key => titles[key]))}"));
+        foreach (var song in contribution.Songs)
+        {
+            Assert.Equal(song.Charts[0].Key, (await merged.LoadChartAsync(song.Charts[0].Key, song.Charts[0].ChartAsset)).Key);
+            using var background = new StreamReader(await merged.OpenReadAsync(song.BackgroundAsset!));
+            Assert.Contains($"TITLE:{song.Title.Primary}\n", await background.ReadToEndAsync());
+        }
+    }
+
     private static async Task<PlayableChart> loadSynthetic(string body, string headers = "", string? modchart = null)
     {
         using var library = new TemporaryLibrary();

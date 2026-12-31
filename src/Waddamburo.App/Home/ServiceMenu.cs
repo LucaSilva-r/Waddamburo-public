@@ -216,7 +216,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         () => title(page),
         () => rowsFor(page),
         Defaults: page is not (Page.Main or Page.Io or Page.Bookkeeping or Page.Connection or Page.Pads
-            or Page.Buttons or Page.AddSongs or Page.Releases or Page.WiiReleases or Page.GreenGame or Page.NijiiroInstalls),
+            or Page.Buttons or Page.AddSongs or Page.TjaFolders or Page.Releases or Page.WiiReleases or Page.GreenGame or Page.NijiiroInstalls),
         // I/O TEST tests the drum, so it doesn't move there; SOUND TEST is driven by it (each move a ka, each pick a don).
         DrumTest: page is Page.Io,
         Back: page == Page.Main ? close : null,
@@ -390,7 +390,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
 
     private void picked(string library, string folder) => set(s => library switch
     {
-        "tja" => s with { TjaFolder = folder },
+        "tja" => HomeControls.AddTjaFolder(s, folder, _defaultTja, _menu.Alert),
         "osu" => s with { OsuFolder = folder },
         "osu-stable" => s with { OsuStableFolder = folder },
         _ => HomeControls.AddOfficialFolder(s, folder, _menu.Alert, guide(folder)),
@@ -715,10 +715,10 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.songs"), 400, Gap: true, Cyan: true),
             new(title(Page.AddSongs), 400, Enter: () => open(Page.AddSongs), Colour: static () => OverlayMenu.Green, Hint: S("service.add_songs.hint")),
             PlatformInfo.IsMobile
-                ? new(S("service.tja_songs"), 400, () => folderName(_settings.TjaFolder ?? _defaultTja), 640, Enter: Boot.OpenGameFiles, Hint: S("service.game_files.hint"))
-                : new(S("service.tja_songs"), 400, () => folderName(_settings.TjaFolder ?? _defaultTja), 640,
-                    Enter: () => pick("tja", _settings.TjaFolder ?? _defaultTja),
-                    Hint: problemOf(_settings.TjaFolder ?? _defaultTja) ?? S("service.folder.hint"), Colour: folderColour(_settings.TjaFolder ?? _defaultTja)),
+                ? new(S("service.tja_songs"), 400, () => folderName(_settings.TjaFolders(_defaultTja)[0]), 640, Enter: Boot.OpenGameFiles, Hint: S("service.game_files.hint"))
+                : _settings.TjaFolders(_defaultTja) is [var only] ? new(S("service.tja_songs"), 400, () => folderName(only), 640, Enter: () => open(Page.TjaFolders),
+                    Hint: problemOf(only) ?? S("service.tja_songs.hint"), Colour: folderColour(only))
+                : groupRow(S("service.tja_songs"), Page.TjaFolders, _settings.TjaFolders(_defaultTja)) with { Hint = S("service.tja_songs.hint") },
             // osu!lazer's database can't be read on the Switch (no Realm there).
             .. PlatformInfo.IsMobile || PlatformInfo.IsSwitch ? (Row[])[]
                 : [osuRow(S("service.osu_songs"), "osu", _settings.OsuFolder, Providers.OsuLazer.OsuLazerCatalogProvider.FindDataFolder)],
@@ -741,6 +741,18 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             .. PlatformInfo.IsMobile ? (Row[])[] : [new(S("service.add_official"), 400, Enter: () => pick("official", null), Hint: S("service.add_official.hint"))],
             .. _home && _openDevices is { } devices ? [new(S("service.add_from_pc"), 400, Enter: devices, Hint: S("service.add_from_pc.hint"))] : (Row[])[],
             .. gameFiles(),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        // The first has the last word on a song several have, and takes the songs added from archives.
+        Page.TjaFolders =>
+        [
+            .. _settings.TjaFolders(_defaultTja).Select((folder, index) => new Row(S("service.game.folder"), 400, () => folderName(folder), 640,
+                // The standard folder alone is what there is without a choice.
+                Enter: _settings.TjaFolder is null ? null : () => set(s => s with { TjaFolder = ArcadeSettings.JoinFolders(ArcadeSettings.Folders(s.TjaFolder).Where(f => f != folder)) }),
+                Hint: (problemOf(folder) ?? folder) + (index == 0 ? " · " + S("service.tja_first.hint") : "") + (_settings.TjaFolder is null ? "" : " · " + S("service.remove.hint")),
+                Colour: folderColour(folder))),
+            new(S("service.tja_add"), 400, Gap: true, Enter: () => pick("tja", _settings.TjaFolders(_defaultTja)[0]), Colour: static () => OverlayMenu.Green,
+                Hint: S("service.tja_add.hint")),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Releases or Page.WiiReleases =>
@@ -851,7 +863,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         var stop = new CancellationTokenSource();
         Cli.DumpImport? import = null;
         Tuple<string, RenderColor>? ended = null; // a reference: set by the import's thread
-        var library = _settings.TjaFolder ?? _defaultTja;
+        var library = _settings.TjaFolders(_defaultTja)[0];
         _ = Task.Run(() =>
         {
             Tuple<string, RenderColor> result;
@@ -982,6 +994,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Touch => S("settings.touch_drum"),
         Page.Libraries => S("service.song_libraries"),
         Page.AddSongs => S("service.add_songs"),
+        Page.TjaFolders => S("service.tja_songs"),
         Page.Releases => S("service.arcade_releases"),
         Page.WiiReleases => S("service.wii_releases"),
         Page.GreenGame => S("service.frontend.green"),

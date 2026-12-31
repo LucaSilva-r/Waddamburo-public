@@ -82,6 +82,7 @@
   "library.no_keys": "Nijiiro's files are encrypted, and the keys are missing or don't open them. Enter them in Settings › Games & Songs › Taiko Nijiiro.",
   "library.import_unfinished": "the import of its songs was not finished",
   "library.no_nijiiro_sound": "This build of Waddamburo can't play Nijiiro's songs.",
+  "library.already_in": "Already in the library: {0}",
   "library.no_official": "No Taiko game data or Nijiiro installation there.",
 
   "settings.language": "Language",
@@ -828,6 +829,10 @@
   "service.reset_to_default": "Reset to Default",
   "service.reset_to_default.hint": "This player's pads get their default inputs on this device back.",
   "service.tja_songs": "Custom TJA Songs",
+  "service.tja_songs.hint": "The folders your own TJA charts are in.",
+  "service.tja_first.hint": "Songs added from an archive go here.",
+  "service.tja_add": "Add a Folder",
+  "service.tja_add.hint": "Another folder of TJA charts. A song in several folders is listed once, from the first of them.",
   "service.osu_songs": "osu!lazer Songs",
   "service.osu_stable_songs": "osu!stable Songs",
   "osu_found.title": "osu! libraries found",
