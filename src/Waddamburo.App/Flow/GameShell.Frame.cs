@@ -198,7 +198,15 @@ internal sealed partial class GameShell
         }
         // Freeze animations (the editors): everything stands on one tick, Don and the overlays too.
         var interpolation = Editor.FreezeAnimations && Editor.IsOpen ? 1 : _home.Interpolation(interpolationFraction);
-        if (_presenter.Held(Tick) is { } held)
+        // A new screen comes up with its texts: the black before it waits for those its first picture asks for.
+        if (_presenter.HoldsBlack && !Scenes.FadePending && !Overlay.IsShown && !Scenes.OnLane)
+        {
+            _frameQuads.Clear();
+            SceneTextures.ComposeInto(flowOf(Active.Id).CreateSnapshot(interpolation), _frameQuads,
+                flowOf(Active.Id).Textures(_presenter.Textures), "Scene", ResolveSurfaceFunc);
+            Titles.UploadCompleted(all: true);
+        }
+        if (_presenter.Held(Tick, waiting: Titles.Pending) is { } held)
         {
             _home.HoldBlack();
             // The rainbow stays up across its scene switch (only a fade is cleared with it).
@@ -237,6 +245,8 @@ internal sealed partial class GameShell
         if (_playerSetup is not null)
             addFitted(quads, _playerSetup.Quads(interpolation), centred: true);
         addIndicators(quads, overIntermission: false, interpolation);
+        if (_buttonsUnderFade)
+            addTouch(quads, buttons: true);
         Overlay.AddQuads(quads, interpolation, ResolveSurfaceFunc);
         // The online lobby shades (frosts) Song Select, all but its Don-chans and name boards: those come again over it.
         var frosted = 0;
@@ -457,16 +467,36 @@ internal sealed partial class GameShell
         // Settings > Gameplay visuals > Lyrics: a sample line over the menu, as the settings stand.
         if (_service?.LyricsPreview is { } lyricsLook)
             top.AddRange(LyricsOverlay.Quads(Painter, Strings.T("service.lyrics.sample"), lyricsLook));
-        // What the touch controls are this frame was decided in the tick (publishTouch).
+        addTouch(top, buttons: false);
+        // They fade out with their screen (drawn under the fade), and the next screen's wait for it.
+        if (!_buttonsUnderFade && !_presenter.HoldsBlack)
+            addTouch(top, buttons: true);
+        // The F5 HUD last of all, over every button: it keeps to its corner. The version mark too: always there, no setting.
+        var hudFrom = top.Count;
+        if (Frontend.VersionMark) // (bottom left: Nijiiro's network icon has the other corner)
+            top.Add(Painter.Text(BuildInfo.Mark, 8, 708, 260, 14, anchor: 0, alpha: 0.75f));
+        top.AddRange(_performance.Quads());
+        FitInPlace(top, hudFrom);
+        _hudQuads = top.Count - hudFrom;
+        return frame.WithOnTop(top, _topFrame) is var withTop && withTop != frame ? _topFrame = withTop : withTop;
+    }
+
+    // A fade to another screen is under way (a menu opened over it keeps its buttons on top).
+    private bool _buttonsUnderFade => Scenes.FadePending && !Application.OverlayOpen;
+
+    // The corner buttons, or the touch drum (its keyboard and editor too). What they are this frame was decided in the
+    // tick (publishTouch).
+    private void addTouch(List<RenderQuad> top, bool buttons)
+    {
         var touch = PlatformInfo.IsMobile || Application.TouchActive;
-        var buttons = touch || Application.MouseTouchButtons;
         var touchFrom = top.Count; // the touch controls from here: each keeps to its nearest side on another stage width
         var unshifted = (From: 0, To: 0);
-        if (TouchDrum.Editing)
+        if (TouchDrum.Editing && !buttons)
             top.AddRange(TouchDrumOverlay.EditorQuads(Painter, Application.TouchHits, SdlApplication.TicksNs, Strings.T("settings.touch_drum_edit.help")));
-        if (buttons)
+        var (hits, now) = (Application.TouchHits, SdlApplication.TicksNs);
+        var shown = touch || Application.MouseTouchButtons;
+        if (shown && !buttons)
         {
-            var (hits, now) = (Application.TouchHits, SdlApplication.TicksNs);
             var attractOrBoot = _gameplay.Demo && Scenes.OnLane || startupScene();
             if (Application.TouchKeyboard)
                 top.Add(TouchDrumOverlay.KeyboardQuad(Painter, hits, now));
@@ -480,6 +510,9 @@ internal sealed partial class GameShell
                 if (!TouchDrum.Split)
                     unshifted = (drumFrom, top.Count);
             }
+        }
+        else if (shown)
+        {
             // In the top-right row: the square's left edge (stage pixels at 16:9) and the button's margin in it.
             float? at(int code)
             {
@@ -519,14 +552,6 @@ internal sealed partial class GameShell
                         BottomRight = quad.BottomRight with { X = quad.BottomRight.X + by }, BottomLeft = quad.BottomLeft with { X = quad.BottomLeft.X + by },
                     };
             }
-        // The F5 HUD last of all, over every button: it keeps to its corner. The version mark too: always there, no setting.
-        var hudFrom = top.Count;
-        if (Frontend.VersionMark) // (bottom left: Nijiiro's network icon has the other corner)
-            top.Add(Painter.Text(BuildInfo.Mark, 8, 708, 260, 14, anchor: 0, alpha: 0.75f));
-        top.AddRange(_performance.Quads());
-        FitInPlace(top, hudFrom);
-        _hudQuads = top.Count - hudFrom;
-        return frame.WithOnTop(top, _topFrame) is var withTop && withTop != frame ? _topFrame = withTop : withTop;
     }
 
     // The frame objects over the reused lists, pointed at each new frame (no object per frame).

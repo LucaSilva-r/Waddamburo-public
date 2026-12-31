@@ -390,15 +390,16 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
 
     /// <summary>
     /// The frame held across a switch while it must stay (Black: the loading frame), or null once the
-    /// new scene can draw (the held textures are released then).
+    /// new scene can draw (the held textures are released then). <paramref name="waiting"/>: the new scene lacks some of
+    /// its texts; black stays a few ticks longer for them.
     /// </summary>
-    public (RenderFrame Frame, bool Black)? Held(int tick)
+    public (RenderFrame Frame, bool Black)? Held(int tick, bool waiting = false)
     {
         if (_heldFrame is not { } held)
             return null;
         var first = _heldNotPresented;
         _heldNotPresented = false;
-        if (first || tick < _holdUntilTick)
+        if (first || tick < _holdUntilTick || waiting && _heldBlack && tick < _holdUntilTick + 10)
             return (held, _heldBlack);
         // Results can show the held gameplay frame's name boards: those stay with the active scene.
         SceneTextures.Release(application, _heldTextures);
@@ -406,6 +407,9 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
         _heldFrame = null;
         return null;
     }
+
+    /// <summary>Black is held until the new scene can draw.</summary>
+    public bool HoldsBlack => _heldFrame is not null && _heldBlack;
 
     /// <summary>A held frame is on screen (presented at least once).</summary>
     public bool HoldShown => _heldFrame is not null && !_heldNotPresented;

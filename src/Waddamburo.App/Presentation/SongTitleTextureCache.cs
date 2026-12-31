@@ -156,7 +156,11 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
 
     private readonly List<KeyValuePair<RasterKey, Task<RgbaTextSurface>>> _completed = [];
 
-    public void UploadCompleted()
+    /// <summary>Texts asked for are still being drawn.</summary>
+    public bool Pending => _pending.Count > 0;
+
+    /// <remarks><paramref name="all"/>: not a few a frame (nothing moves on screen).</remarks>
+    public void UploadCompleted(bool all = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         // Every frame: nothing pending is the usual case, and nothing is allocated for it.
@@ -165,7 +169,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         var completed = _completed;
         completed.Clear();
         foreach (var pair in _pending)
-            if (pair.Value.IsCompleted && completed.Count < MaximumUploadsPerFrame)
+            if (pair.Value.IsCompleted && (all || completed.Count < MaximumUploadsPerFrame))
                 completed.Add(pair);
         foreach (var (key, task) in completed)
         {
