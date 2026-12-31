@@ -576,7 +576,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             {
                 var layer = frame[index];
                 var visual = _visuals.GetValueOrDefault(layer.Player);
-                var fixedPosition = visual is GameplayVisual.SongInfo or GameplayVisual.Banner
+                var fixedPosition = visual is GameplayVisual.SongInfo // the end banner lies on the lane: it moves along
                     || (visual == GameplayVisual.Nameplate && (layer.Ui is not null || Video is { Squeezed: true }));
                 var dy = fixedPosition ? 0 : offset;
                 var alpha = layer.Player == _laneFill?.Player ? opacity : (visual & VideoHud) != 0 ? uiOpacity : 1;
