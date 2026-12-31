@@ -177,6 +177,28 @@ public sealed class NijiiroCatalogProviderTests
         }
     }
 
+    /// <summary>Charts whose key is missing or wrong are told apart from a damaged chart, and from no charts at all.</summary>
+    [Fact]
+    public void ChartsNoKeyOpensAreLocked()
+    {
+        var root = Directory.CreateTempSubdirectory("nijiiro-locked-").FullName;
+        try
+        {
+            byte[] key = RandomNumberGenerator.GetBytes(32);
+            bool locked(byte[]? given) => new NijiiroCatalogProvider(root, keys: NijiiroKeys.None with { Fumen = given }).ChartsLocked();
+            Assert.False(locked(null)); // no charts
+            var folder = Directory.CreateDirectory(Path.Combine(root, "fumen", "a")).FullName;
+            File.WriteAllBytes(Path.Combine(folder, "a_e.bin"), encrypt(key, gzip("not a chart")));
+            Assert.True(locked(null));
+            Assert.True(locked(RandomNumberGenerator.GetBytes(32)));
+            Assert.False(locked(key)); // it opens: damaged, not locked
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static byte[] gzip(string text)
     {
         using var output = new MemoryStream();

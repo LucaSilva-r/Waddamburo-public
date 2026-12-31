@@ -320,7 +320,7 @@ internal sealed class SongLibraries : IDisposable
     private static bool usable(string folder, NijiiroCatalogProvider installation, List<(string, string)> problems)
     {
         // Its banks play with the Nijiiro module's decoder, which a build can be without.
-        if ((!Directory.Exists(folder) ? "Folder not found" : installation.Problem ?? (installation.ConvertedAudio || NativeAudioDecoder.GameSounds is not null
+        if ((!Directory.Exists(folder) ? "Folder not found" : Home.HomeMenu.NijiiroProblemText(installation) ?? (installation.ConvertedAudio || NativeAudioDecoder.GameSounds is not null
                 ? null : Strings.T("library.no_nijiiro_sound"))) is not { } problem)
             return true;
         Console.Error.WriteLine($"Nijiiro library left out: {problem}");

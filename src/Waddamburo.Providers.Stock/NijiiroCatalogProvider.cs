@@ -80,6 +80,23 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     }
 
     /// <summary>
+    /// Whether its charts are encrypted and no key given opens them: the songs would list, and none would start. (A few are
+    /// tried, as one could be damaged; false without any.)
+    /// </summary>
+    public bool ChartsLocked()
+    {
+        var folder = Path.Combine(_root, "fumen");
+        return Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.bin", SearchOption.AllDirectories).Take(3).ToArray() is { Length: > 0 } charts
+            && charts.All(locked);
+
+        bool locked(string path)
+        {
+            KeysMissing = false;
+            return readTempo(path, new ChartKey(new SongKey(Source, "check"), "oni")) is null && KeysMissing;
+        }
+    }
+
+    /// <summary>
     /// Why the installation cannot be played (null: it can): no data there, or its song table does
     /// not decrypt (config.cfg's keys are missing or wrong, so no chart or song would either).
     /// </summary>

@@ -91,8 +91,8 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     /// <summary>Why a Nijiiro installation can't be read, in the player's language; null when it can.</summary>
     public static string? NijiiroProblemText(NijiiroCatalogProvider installation) =>
         !installation.Exists ? T("library.no_nijiiro")
-        : installation.Problem is not { } problem ? null
-        : installation.KeysMissing ? T("library.no_keys") : problem;
+        : installation.Problem is { } problem ? installation.KeysMissing ? T("library.no_keys") : problem
+        : installation.ChartsLocked() ? T("library.no_keys") : null;
 
     private string[] _choices = [];
 
