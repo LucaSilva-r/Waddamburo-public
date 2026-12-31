@@ -142,6 +142,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     public override void Exit(SceneId scene)
     {
         Shell.Application.Squeeze43 = false; // menus stay 16:9
+        Shell.Application.OtherDrumHeard = false;
         Playing = false;
         PlayingChart = null;
         Presence = null;
@@ -179,6 +180,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _play.LastRequest = request;
         _rimSkip = request.Players is [{ Options.SongSkip: true } solo] && request.Review is null && request.Ghost is null
             && !Shell.Match.InSong ? new RimSkip(solo.Player) : null;
+        Shell.Application.OtherDrumHeard = _rimSkip is not null; // AI battle: AI-don's drum does nothing else
         _play.CustomUploadsAtStart = Shell.Arcade.UploadCustomSongs;
         _play.UploadProtectedCharts = request.Players.Where(player => Shell.Assets.UploadBlocked(player.ChartAsset))
             .Select(static player => player.Chart).ToHashSet();

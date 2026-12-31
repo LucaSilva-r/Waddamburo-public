@@ -54,6 +54,7 @@ internal sealed partial class SongSelectFlow
         if (!preview)
         {
             TaikoGuest.Tones[side] = tone;
+            Shell.Players.KeepChoices(side);
             _songMovie?.Publish("player.tone", LumenHostValue.FromNumber(tone), side + 1);
         }
         if (!(preview && Shell.Hosts.PreviewTone(tone, Shell.Credit.TwoPlayers ? side : null)) && play)
@@ -70,14 +71,15 @@ internal sealed partial class SongSelectFlow
     public Func<SongDescriptor, SongChartDescriptor, string?>? ChartSections { get; set; }
 
     // Our song select's options menu (Green's sets them on its course boards): one step of a drum's option.
-    private static string? stepOption(LumenPlayer movie, int side, string option, int step) =>
+    private string? stepOption(LumenPlayer movie, int side, string option, int step) =>
         setOption(movie, side, option, TaikoGuest.Options[side].Step(option, step));
 
-    private static string? setOption(LumenPlayer movie, int side, string option, TaikoPlayOptions? next)
+    private string? setOption(LumenPlayer movie, int side, string option, TaikoPlayOptions? next)
     {
         if (next is not { } options)
             return $"no option '{option}'";
         TaikoGuest.Options[side] = options;
+        Shell.Players.KeepChoices(side);
         publishOptions(movie, side);
         return null;
     }
@@ -409,16 +411,12 @@ internal sealed partial class SongSelectFlow
                     break;
                 }
             movie.Publish("stars.last", lastIndex is { } l ? LumenHostValue.FromNumber(l) : LumenHostValue.Undefined, side + 1);
-            var choice = listed && choiceAccount(side) is { } account ? Shell.Select.DifficultyChoices.Of(account) : null;
+            var choice = listed && Shell.Players.ChoiceAccount(side) is { } account ? Shell.Select.DifficultyChoices.Of(account) : null;
             movie.Publish("stars.choice", choice is { } chosen ? LumenHostValue.FromNumber(chosen.Stars) : LumenHostValue.Undefined, side + 1);
             movie.Publish("stars.choiceOrder", choice is { } ordered ? LumenHostValue.FromNumber(ordered.Order) : LumenHostValue.Undefined, side + 1);
             movie.Publish("stars.recommended", recommended is { } r ? LumenHostValue.FromNumber(r) : LumenHostValue.Undefined, side + 1);
         }
     }
-
-    // Whose by-difficulty choice a drum's is: its account, at home the guests' together, nobody for a cabinet's guest.
-    private long? choiceAccount(int side) => !Shell.Players.JoinedSides.Contains(side) ? null
-        : TaikoGuest.Profiles[side]?.Baid ?? (Shell.Arcade.Home ? ScoreProfile.LocalGuestBaid : null);
 
     private string? chooseStars(LibraryRows rows, SongSelectCatalogView catalog, int stars, int? order, int? drum)
     {
@@ -427,7 +425,7 @@ internal sealed partial class SongSelectFlow
         var folder = catalog.CourseStarCategory;
         if (folder < 0 || rows.Rows.FirstOrDefault(row => row.Node.Tag is FolderTag tag && tag.Folder == folder).Node is not { } node)
             return "the by-difficulty folder is not listed";
-        if (drum is 1 or 2 && choiceAccount(drum.Value - 1) is { } account)
+        if (drum is 1 or 2 && Shell.Players.ChoiceAccount(drum.Value - 1) is { } account)
             Shell.Select.DifficultyChoices.Keep(account, stars, order);
         catalog.SelectCourseStar(stars / 10, stars % 10 + 1);
         var category = catalog.Categories[folder];

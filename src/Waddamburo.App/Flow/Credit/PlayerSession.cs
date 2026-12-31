@@ -23,9 +23,28 @@ internal sealed class PlayerSession(GameShell shell)
     public void Join(int side)
     {
         JoinedSides.Add(side);
+        RecallChoices(side);
         apply();
         if (shell.Arcade.Home)
             shell.Sync.SetOnlineAccount(JoinedSides.Select(static joined => TaikoGuest.Profiles[joined]?.Token).FirstOrDefault(static token => token is not null));
+    }
+
+    /// <summary>Whose choices a joined drum's are kept as: its account, at home the guests' together, nobody for a cabinet's guest.</summary>
+    public long? ChoiceAccount(int side) => !JoinedSides.Contains(side) ? null
+        : TaikoGuest.Profiles[side]?.Baid ?? (shell.Arcade.Home ? ScoreProfile.LocalGuestBaid : null);
+
+    /// <summary>The drum's account is known: the play options and drum sound of its last credit are back (none kept: as they are).</summary>
+    public void RecallChoices(int side)
+    {
+        if (ChoiceAccount(side) is { } account && shell.Select.PlayChoices.Of(account, shell.Frontend.Name) is var (options, tone))
+            (TaikoGuest.Options[side], TaikoGuest.Tones[side]) = (options, tone);
+    }
+
+    /// <summary>The drum's play options or drum sound changed: kept for its account's next credit.</summary>
+    public void KeepChoices(int side)
+    {
+        if (ChoiceAccount(side) is { } account)
+            shell.Select.PlayChoices.Keep(account, shell.Frontend.Name, TaikoGuest.Options[side], TaikoGuest.Tones[side]);
     }
 
     /// <summary>A cabinet credit ended: the next one starts on no earlier song, course or chart (home keeps its last song).</summary>

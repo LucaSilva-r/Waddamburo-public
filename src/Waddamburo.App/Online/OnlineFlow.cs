@@ -225,7 +225,11 @@ internal class OnlineFlow(GameShell shell) : FlowScene(shell)
         .Handle("pick.cancel", _ => Shell.Match.WaitingForTheirCourse ? run(Shell.Match.Cancel) : "no pick of this player's is waiting")
         .Handle("options.step", arguments => arguments is [{ Kind: LumenHostValueKind.Text } option, { Kind: LumenHostValueKind.Number } step, ..]
             && TaikoGuest.Options[side()].Step(option.AsString(), (int)step.AsNumber()) is { } next
-            ? run(() => TaikoGuest.Options[side()] = next) : "options.step takes an option (speed, doron, abekobe, random, shinuchi) and a step")
+            ? run(() =>
+            {
+                TaikoGuest.Options[side()] = next;
+                Shell.Players.KeepChoices(side());
+            }) : "options.step takes an option (speed, doron, abekobe, random, shinuchi) and a step")
         .Handle("pick.play", arguments => arguments is [{ Kind: LumenHostValueKind.Number } index]
             ? Shell.Match.PlayTheirs((int)index.AsNumber()) : "pick.play takes a chart's index");
 

@@ -586,7 +586,8 @@ public sealed unsafe partial class SdlApplication
         var key = translateInput(input);
         if (_soleDrum is not { } sole || key is not { } pressed || SdlInputBindings.Pads.IndexOf(pressed) is not (var pad and >= 0))
             return key;
-        return sole == 0 ? pad < 4 ? pressed : null : pad >= 4 ? SdlInputBindings.Pads[pad - 4] : null;
+        return sole == 1 ? pad >= 4 ? SdlInputBindings.Pads[pad - 4] : OtherDrumHeard ? SdlInputBindings.Pads[pad + 4] : null
+            : pad < 4 || OtherDrumHeard ? pressed : null;
     }
 
     /// <summary>
@@ -606,6 +607,9 @@ public sealed unsafe partial class SdlApplication
     }
 
     private int? _soleDrum;
+
+    /// <summary>With a <see cref="SoleDrum"/>, the other drum is heard too, as the right drum (AI battle's song skip).</summary>
+    public bool OtherDrumHeard { get; set; }
 
     private SdlKeyboardKey? translateInput(SdlInput input) => input.Kind == SdlInputKind.Touch
         ? input.Code switch

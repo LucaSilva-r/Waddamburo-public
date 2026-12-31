@@ -52,6 +52,9 @@ internal sealed class SongSelectSetup(
     /// <summary>Each account's last course and ★ in the by-difficulty folder.</summary>
     public DifficultyChoices DifficultyChoices { get; init; } = new(null);
 
+    /// <summary>Each account's last play options and drum sound.</summary>
+    public Waddamburo.Game.Gameplay.PlayChoices PlayChoices { get; init; } = new(null);
+
     /// <summary>The dan dojo's courses (null: no such folder in this run).</summary>
     public Waddamburo.Features.Dan.DanModule? Dan { get; set; }
 

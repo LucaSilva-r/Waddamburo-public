@@ -172,6 +172,7 @@ internal sealed partial class GameShell
     public void CardClaimed(int side, ScoreProfile card)
     {
         TaikoGuest.Profiles[side] = card;
+        Players.RecallChoices(side); // a drum that joined before its card
         Sync.RefreshBests(card);
         FetchShop(side, card);
     }

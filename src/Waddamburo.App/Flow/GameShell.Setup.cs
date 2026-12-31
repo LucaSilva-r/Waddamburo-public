@@ -61,6 +61,7 @@ internal sealed partial class GameShell
             // the machine's, not a player's, so a cabinet's guests and card players get no folder (#6).
             Favourites = !Arcade.Home ? null : new SongFavourites(besideSettings("favourites.txt")),
             DifficultyChoices = new DifficultyChoices(besideSettings("difficulty_choices.txt")),
+            PlayChoices = new PlayChoices(besideSettings("play_options.txt")),
             RecentCharts = side => Sync.Scores is not { } scores ? null
                 : TaikoGuest.Profiles[side] is { } profile ? scores.RecentCharts(profile.Baid)
                 : Arcade.Home ? scores.RecentCharts(ScoreProfile.LocalGuestBaid) : null,

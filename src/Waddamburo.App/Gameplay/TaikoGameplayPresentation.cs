@@ -432,7 +432,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
 
     public void SongSkip(int hits)
     {
-        if (_lanes.Length == 1) _lanes[0].Publish("play.skipHits", LumenHostValue.FromNumber(hits));
+        _lanes[0].Publish("play.skipHits", LumenHostValue.FromNumber(hits));
     }
 
     /// <summary>A course's judgement windows (osu! charts are judged as Oni).</summary>
