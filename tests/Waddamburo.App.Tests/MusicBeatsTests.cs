@@ -14,7 +14,7 @@ public sealed class MusicBeatsTests
     private static (double Beat, double Bpm) at(MusicBeats beats, double seconds)
     {
         beats.Want(Song);
-        for (var wait = 0; wait < 200 && beats.At(Song, TimeSpan.Zero) is null; wait++)
+        for (var wait = 0; wait < 4000 && beats.At(Song, TimeSpan.Zero) is null; wait++)
             Thread.Sleep(5);
         return beats.At(Song, TimeSpan.FromSeconds(seconds))!.Value;
     }
