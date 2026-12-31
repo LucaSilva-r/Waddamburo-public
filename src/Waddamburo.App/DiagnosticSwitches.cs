@@ -100,7 +100,7 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_RENDERER: The renderer (vulkan, gles, opengl, d3d11, metal); config.cfg's renderer sets it when unset.</summary>
     public static string? Renderer => Environment.GetEnvironmentVariable("WADDAMBURO_RENDERER");
 
-    /// <summary>WADDAMBURO_RESULT_PLAYERS: 2: --start-scene results show the diagnostic result for both players.</summary>
+    /// <summary>WADDAMBURO_RESULT_PLAYERS: 2: --start-scene results show the diagnostic result for both players; right: any --start-scene is for one player on the right drum.</summary>
     public static string? ResultPlayers => Environment.GetEnvironmentVariable("WADDAMBURO_RESULT_PLAYERS");
 
     /// <summary>WADDAMBURO_SETUP_BOTH: 1: the home player setup opens for both drums.</summary>
