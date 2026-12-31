@@ -242,6 +242,8 @@ internal sealed partial class GameShell
             return;
         if (!switching)
         {
+            escape |= _leaveScene;
+            _leaveScene = false;
             scene.Tick(new FlowInput(keys, presses.DrumSide, presses.Skip, escape));
             return;
         }

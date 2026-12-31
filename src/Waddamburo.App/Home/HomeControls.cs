@@ -518,13 +518,13 @@ internal sealed class HomeControls : IDisposable
                 inRoom: _shell.Match.InSong, layout: _gameplay.CanEditLayout);
             return true;
         }
-        // The attract, the entry (and its player setup), Song Select and the shop: settings, back to the title.
-        if (!_shell.InAttract && active != FlowScenes.Entry && active != FlowScenes.SongSelect && active != FlowScenes.RewardShop)
+        // The attract, the entry (and its player setup), Song Select, the dan select and the shop: settings, a step back.
+        if (!_shell.InAttract && active != FlowScenes.Entry && active != FlowScenes.SongSelect && active != FlowScenes.DaniSelect && active != FlowScenes.RewardShop)
             return false;
         if (_shell.Overlay.IsShown || _shell.Scenes.FadePending || _shell.Coordinator.Flow.State == GameFlowState.TransitionPending || _restart.Black != 0)
             return true;
         _pauseInterpolation = _lastInterpolation;
-        _menu.Open(gameplay: false, attract: _shell.InAttract, songSelect: active == FlowScenes.SongSelect,
+        _menu.Open(gameplay: false, attract: _shell.InAttract, songSelect: active == FlowScenes.SongSelect, danSelect: active == FlowScenes.DaniSelect,
             inRoom: active == FlowScenes.SongSelect && _shell.Room.Session is not null, quit: home,
             rewards: active == FlowScenes.SongSelect && _shell.Frontend.Rewards && _shell.Rewards.PendingSide(_shell.Players.JoinedSides) is not null);
         // The attract goes on muted under the menu; the entry's and Song Select's music hold.
@@ -599,6 +599,9 @@ internal sealed class HomeControls : IDisposable
             case HomeMenuAction.SongSelect when active == FlowScenes.Gameplay && _gameplay.CanQuickRestart:
                 resumeSong();
                 FadeThen(_gameplay.Abandon);
+                break;
+            case HomeMenuAction.SongSelect when active == FlowScenes.DaniSelect:
+                _shell.LeaveScene();
                 break;
             case HomeMenuAction.SongSelect:
                 resumeSong();

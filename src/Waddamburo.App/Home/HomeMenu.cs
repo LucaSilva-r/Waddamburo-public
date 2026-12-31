@@ -195,7 +195,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     /// <paramref name="layout"/>: the song can open the layout editor (a local single-player song).
     /// </remarks>
     public void Open(bool gameplay, bool attract = false, bool songSelect = false, bool replayable = false, bool reviewing = false,
-        bool reportable = false, bool noResume = false, bool inRoom = false, bool quit = false, bool layout = false, bool rewards = false)
+        bool reportable = false, bool noResume = false, bool inRoom = false, bool quit = false, bool layout = false, bool rewards = false, bool danSelect = false)
     {
         _noResume = noResume;
         _calibrationOffered = songSelect;
@@ -218,6 +218,8 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
             _choices = ["menu.resume", "menu.settings", "online.leave"];
         if (songSelect && !gameplay)
             _choices = [.. _choices.Select(static choice => choice == "menu.return_to_title" ? "menu.return_to_entry" : choice)];
+        if (danSelect)
+            _choices[^1] = "menu.song_select";
         if (quit && !gameplay && !PlatformInfo.IsMobile)
             _choices = [.. _choices, "menu.quit_game"];
         // Only while there are rewards to show (Song Select).

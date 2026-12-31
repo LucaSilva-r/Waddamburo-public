@@ -41,6 +41,11 @@ internal sealed partial class GameShell
     /// <summary>The active scene's uploaded textures, by the scene's texture index.</summary>
     public RenderTextureId[] SceneTextureIds => _presenter.Textures;
 
+    /// <summary>The pause menu's way out of the screen: its flow leaves as on Escape, on the next tick.</summary>
+    public void LeaveScene() => _leaveScene = true;
+
+    private bool _leaveScene;
+
     /// <summary>Back to the attract loop on the next tick (outside the callbacks asking for it).</summary>
     public void ReturnToAttract() => _returnToAttract = true;
 
