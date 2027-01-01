@@ -18,6 +18,11 @@
     <!-- The game references the desktop executable project (Waddamburo.App) as a library. -->
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
     <IsAotCompatible>false</IsAotCompatible>
+    <!-- Background collections keep a table of 1/128 of the span from the heap's first segment to its last. An app's few
+         free gigabytes lie on both sides of iOS's 385 GB reserved for the GPU: the first segment beyond it made that
+         table 4 GB, the next one could not grow it, and allocations failed ("Insufficient memory") with gigabytes of
+         memory free. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <!-- NativeAOT (on publish): the CoreCLR runtime compiled ahead of time, as the Switch runs; iOS allows no JIT, and

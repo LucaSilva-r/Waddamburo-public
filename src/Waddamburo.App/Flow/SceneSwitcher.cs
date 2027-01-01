@@ -218,7 +218,7 @@ internal sealed class SceneSwitcher(
     /// A full, compacting collection now: the old scene's archives and decoded pixels are large-object garbage the GC
     /// neither compacts nor returns on its own.
     /// </summary>
-    private static void collect()
+    internal static void Collect()
     {
         System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
@@ -231,6 +231,9 @@ internal sealed class SceneSwitcher(
         System.Runtime.GCSettings.LatencyMode = OnLane
             ? System.Runtime.GCLatencyMode.SustainedLowLatency
             : System.Runtime.GCLatencyMode.Interactive;
+        // Ignored without the concurrent collector (iOS): no full collection at all in a song there, short of low memory.
+        if (OnLane && System.Runtime.GCSettings.LatencyMode != System.Runtime.GCLatencyMode.SustainedLowLatency)
+            System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.LowLatency;
         // On an uncovered desktop live cut (scenes.json opensFrom, e.g. entry <-> song-select), skip the ~100 ms
         // blocking compacting Gen2+LOH GC unless managed memory has grown significantly since the last collection.
         // Gameplay starts (under the rainbow), fades, and Switch still collect in full every switch.
@@ -249,7 +252,7 @@ internal sealed class SceneSwitcher(
         var started = Stopwatch.GetTimestamp();
         HangWatch.At("cleaning up memory");
         shell.Audio?.FillAhead(_collectCover);
-        collect();
+        Collect();
         _afterCollect = GC.GetTotalMemory(false);
         cover(Stopwatch.GetElapsedTime(started));
     }

@@ -136,7 +136,7 @@ public static partial class ReleaseConsole
             File.WriteAllText(path,
                 $"Waddamburo {version ?? "unknown"} crashed at {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}\n"
                 + $"{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}, .NET {Environment.Version}\n\n"
-                + $"{exception}\n\nLast {RecentLines} lines logged:\n{Tee.Recent()}");
+                + $"{exception}\n\n{MachMemory.Describe()}\nLast {RecentLines} lines logged:\n{Tee.Recent()}");
             return path;
         }
         catch (Exception)
