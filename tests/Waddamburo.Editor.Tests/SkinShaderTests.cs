@@ -79,6 +79,16 @@ public sealed class SkinShaderTests
         Assert.Contains("[[user(locn2)]]", metal, StringComparison.Ordinal);
     }
 
+    // D3D11 matches by register: the struct has to start as vs_quad's outputs do, or every clip with a shader is white.
+    [Fact]
+    public void HlslInputsStartWithThePositionAsTheVertexShadersOutputsDo()
+    {
+        const string slang = "struct VsOut_0\r\n{\r\n    float4 v_color0_0 : COLOR0;\r\n};\r\nfloat4 main(VsOut_0 input_0) : SV_TARGET";
+        var hlsl = SkinShaderCompiler.AdaptHlslForBgfx(slang);
+        Assert.Matches(@"struct VsOut_0\s*\{\s*float4 position : SV_POSITION;\s*float4 v_color0_0 : COLOR0;", hlsl);
+        Assert.Equal(hlsl, SkinShaderCompiler.AdaptHlslForBgfx(hlsl));
+    }
+
     [SlangFact]
     public void SlangCompilerReportsSyntaxErrorsCleanly()
     {

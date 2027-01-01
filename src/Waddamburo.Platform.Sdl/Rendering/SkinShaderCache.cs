@@ -136,7 +136,7 @@ internal sealed class SkinShaderCache : IDisposable
         {
             var hlsl = File.ReadAllText(hlslPath, Encoding.UTF8);
             var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                Encoding.UTF8.GetBytes($"{BgfxShaderBinWriter.ShaderBinVersion}\n{hlsl}")))[..32];
+                Encoding.UTF8.GetBytes($"{BgfxShaderBinWriter.ShaderBinVersion}\n{SkinShaderCompiler.AdaptHlslForBgfx(hlsl)}")))[..32];
             var binPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Waddamburo", "shader-cache", $"{key}.dx11.bin");
             if (File.Exists(binPath))

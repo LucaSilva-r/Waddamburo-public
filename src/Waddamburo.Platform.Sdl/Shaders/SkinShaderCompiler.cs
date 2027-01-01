@@ -277,6 +277,18 @@ public static partial class SkinShaderCompiler
         .Replace("[[user(COLOR_1)]]", "[[user(locn1)]]", StringComparison.Ordinal)
         .Replace("[[user(TEXCOORD)]]", "[[user(locn2)]]", StringComparison.Ordinal);
 
+    /// <summary>
+    /// D3D11 hands a pixel shader its inputs by register, in the order the struct has them, and <c>vs_quad</c> writes the
+    /// position first. Without it every input is the one before: the added colour is the white of the multiplied one.
+    /// Done here, not in the preamble, so skins published with the old <c>.hlsl</c> are right too.
+    /// </summary>
+    public static string AdaptHlslForBgfx(string hlsl) =>
+        hlsl.Contains("SV_POSITION", StringComparison.OrdinalIgnoreCase) ? hlsl
+            : VertexOutput().Replace(hlsl, "$0\n    float4 position : SV_POSITION;", 1);
+
+    [GeneratedRegex(@"struct VsOut\w*\s*\{")]
+    private static partial Regex VertexOutput();
+
     /// <summary>On Windows, compiles HLSL <c>ps_5_0</c> source to DXBC via OS <c>d3dcompiler_47.dll</c> and packs it as a bgfx <c>.dx11.bin</c>.</summary>
     public static bool TryCompileHlslToDx11Bin(string hlslSource, bool includeSampler, bool includeAudio, out byte[] dx11Bin, out string? error)
     {
@@ -288,7 +300,7 @@ public static partial class SkinShaderCompiler
             return false;
         }
 
-        var bytes = Encoding.UTF8.GetBytes(hlslSource);
+        var bytes = Encoding.UTF8.GetBytes(AdaptHlslForBgfx(hlslSource));
         var hr = D3DCompile(
             bytes,
             (nuint)bytes.Length,
