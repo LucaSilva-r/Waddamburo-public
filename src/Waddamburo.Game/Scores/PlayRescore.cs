@@ -25,7 +25,7 @@ public static class PlayRescore
         // at the session's time, the counts skip a big note's second hit.
         // ponytail: a duet's hand notes take their bonus from the partner, whose inputs a solo replay lacks.
         var session = new TaikoJudgementSession(played, windows);
-        var score = new TaikoScore(played, windows.Good);
+        var score = new TaikoScore(played, windows.Good, course);
         var gauge = TaikoSoulGauge.For(played, course);
         int great = 0, good = 0, miss = 0, maxCombo = 0;
         var met = new SortedSet<int>();
@@ -49,7 +49,8 @@ public static class PlayRescore
             gauge.FilledSegments, gauge.State != TaikoGaugeState.BelowClear)
         {
             Options = options,
-            ArcadeScore = score.Arcade,
+            GreenScore = score.Arcade,
+            NijiiroScore = score.Nijiiro,
             // The notes as charted (random colours are luck), on the routes this play took.
             Performance = TaikoPerformance.Of(chart, met.Select(index => chart.HitObjects[index]), windows.Great, great, good, miss),
             RollMax = Enum.GetValues<ChartBranch>().Max(route => TaikoJudgementSession.MaxRollHits(played.OnRoute(route))),

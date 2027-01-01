@@ -43,7 +43,7 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
     /// cursor only once the movie says so (<c>songFocused</c>).</summary>
     public bool FolderFirst { get; init; }
 
-    /// <summary>The arcade score (the arcade_score setting) goes by Nijiiro's rules: one value a note, for songs of any library.</summary>
+    /// <summary>The arcade score (the arcade_score setting) goes by Nijiiro's rules, for songs of any library; else by Green's.</summary>
     public bool NoteScores { get; init; }
 
     /// <summary>The random song is a board of Song Select's list itself (else in a folder).</summary>

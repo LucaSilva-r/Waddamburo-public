@@ -102,8 +102,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     /// <summary>Online play: this player's hits go to the other player through it.</summary>
     public HitRelay? Relay { get; set; }
 
-    /// <summary>The arcade_score setting: the lanes show the chart's own scoring instead of the score kept.</summary>
-    public bool ArcadeScore { get; set; }
+    /// <summary>Whose score the lanes show (the arcade_score setting); all are counted.</summary>
+    public ScoreRules Rules { get; set; }
 
     /// <summary>The dan course being played (null: a normal song): its gauge and requirements panel show.</summary>
     public Waddamburo.Game.Dan.DanCourse? Dan { get; set; }
@@ -193,7 +193,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             _shared = [];
             _lanes = [new Lane(gameplaySkin, charts[0], layers, courses[0], side, lane: 0, players: 1, null,
                 playHitSound, playEventSound, review: reviews?[0], options: Options.ElementAtOrDefault(0), relay: Relay, dan: Dan, danArt: DanChallengeArt, endBanner: EndBanner,
-                helpingHand: HelpingHand, arcadeScore: ArcadeScore)];
+                helpingHand: HelpingHand, rules: Rules)];
             return;
         }
         // The kusudama and song title belong to the first lane's layers; both lanes use the kusudama. Online only this
@@ -810,7 +810,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             Action<int?, GameplaySoundEvent, int>? playEventSound, WaiwaiVoltage? stage = null, ReviewTimeline? review = null,
             TaikoPlayOptions options = default, bool endBanner = true, Waddamburo.Game.Dan.DanCourse? dan = null, LumenNativeSurfaceKey? danArt = null,
             RemoteLaneFeed? remote = null, HitRelay? relay = null, LumenSceneLayer? donStage = null, bool ghostBattle = false,
-            bool helpingHand = false, bool arcadeScore = false)
+            bool helpingHand = false, ScoreRules rules = ScoreRules.Waddamburo)
         {
             _helpingHand = helpingHand;
             _relay = relay;
@@ -850,8 +850,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // The other courses' gauges: never drawn, so never advanced (three of them were a third of Nijiiro's movie time).
             bool otherGauge(string name) => name.StartsWith("gage_don_1p_", StringComparison.Ordinal) && name != gaugeName;
             var gauge = TaikoSoulGauge.For(chart, course, dan?.ExactGauge == true);
-            var score = new TaikoScore(chart, WindowsFor(chart, course).Good);
-            long shownScore() => arcadeScore ? score.Arcade : score.Shown;
+            var score = new TaikoScore(chart, WindowsFor(chart, course).Good, course);
+            long shownScore() => score.By(rules);
             var banner = skin("action_result"); // the end-of-song banner; none in Waiwai
             // The skin's movies are driven from what is published (the game's by their adapter; ours read it themselves).
             var gameMovies = gameplaySkin.LaneMovies(layers, gaugeName, () => gauge.FilledSegments, kusudama?.Layer);
@@ -1018,7 +1018,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // Waiwai: both players share the voltage (clear at its norm).
             _result = () => new TaikoPlayResult(course, score.Value, great, good, miss, maxCombo,
                 score.RollHits, stage?.Segments ?? gauge.FilledSegments,
-                (stage?.State ?? gauge.State) != TaikoGaugeState.BelowClear) { Options = options, BalloonHits = score.BalloonHits, ArcadeScore = score.Arcade };
+                (stage?.State ?? gauge.State) != TaikoGaugeState.BelowClear) { Options = options, BalloonHits = score.BalloonHits, GreenScore = score.Arcade, NijiiroScore = score.Nijiiro };
             if (dan is not null && danArt is { } challengeArt)
                 gameMovies.ShowDanChallenge(challengeArt);
             var danProgress = default(Waddamburo.Game.Dan.DanProgress);

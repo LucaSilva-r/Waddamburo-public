@@ -84,6 +84,7 @@ public sealed class ScoreClient(HttpClient http)
     private const int BatchSize = 50;
     private const int DanBatchSize = 10;
     private const int MedalBatchSize = 100;
+    private const int ArcadeScoreBatchSize = 500;
 
     /// <summary>Don Medal credits the server paid during a sync (for one account; a cabinet gets none), and the wallet after them.</summary>
     public event Action<IReadOnlyList<MedalCredit>, int>? MedalsPaid;
@@ -416,8 +417,26 @@ public sealed class ScoreClient(HttpClient http)
                 Console.Error.WriteLine($"Warning SCORE_REJECTED: the server refused {batch.Count - result.Accepted.Count} play(s).");
         }
         sent += await syncDanAsync(store, baid, cancellationToken).ConfigureAwait(false);
+        await syncArcadeScoresAsync(store, baid, cancellationToken).ConfigureAwait(false);
         await syncMedalsAsync(store, baid, cancellationToken).ConfigureAwait(false);
         return sent;
+    }
+
+    // The uploaded plays' scores by the games' own rules, apart from the plays: older plays get theirs only later.
+    private async Task syncArcadeScoresAsync(ScoreStore store, long? baid, CancellationToken cancellationToken)
+    {
+        // (a dev build's scoring code stays off the real server, as its plays do)
+        if (IsDevVersion(PlayRecord.CurrentEngineVersion) && !AcceptsDevPlays(http.BaseAddress))
+            return;
+        while (store.PendingArcadeScores(baid, ArcadeScoreBatchSize) is { Count: > 0 } pending)
+        {
+            using var response = await http.PostAsJsonAsync("api/wdb/plays/arcade-scores", new ArcadeScoresRequest(pending),
+                ScoreJson.Default.ArcadeScoresRequest, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.MethodNotAllowed)
+                return; // an older server: they wait
+            response.EnsureSuccessStatusCode();
+            store.MarkArcadeScoresSent(pending.Select(static play => play.Id));
+        }
     }
 
     // Every finished song and course for Don Medals, after the plays (an older server without medals costs them nothing).
@@ -539,6 +558,8 @@ public sealed class ScoreClient(HttpClient http)
     internal sealed record RankingsRequest(IReadOnlyCollection<string> Charts);
 
     internal sealed record PlaysRequest(List<UploadPlay> Plays);
+
+    internal sealed record ArcadeScoresRequest(List<UploadArcadeScore> Plays);
 
     internal sealed record DanPlaysRequest(List<UploadDanPlay> Plays);
 

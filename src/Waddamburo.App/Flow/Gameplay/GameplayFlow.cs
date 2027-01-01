@@ -224,10 +224,6 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         // player's lane, so each plays a balloon of its own instead.
         else if (_play.Charts.Length == 2 && request.Players.Length == 2 && request.Players[0].Course != request.Players[1].Course)
             _play.Charts = [.. _play.Charts.Select(TaikoPlayOptions.KusudamaAsBalloons)];
-        // The arcade score by the rules of the game on screen (a dan course's is ranked: always the charts' own).
-        if (Shell.Arcade.ArcadeScore && Shell.Frontend.NoteScores)
-            _play.Charts = [.. _play.Charts.Select((chart, lane) => players.ElementAtOrDefault(lane) is { } player && chart.Segments.IsEmpty
-                ? chart with { NoteScore = TaikoScore.NijiiroNoteScore(chart, player.Course) } : chart)];
         Shell.Gameplay.Options = [.. players.Select(static player => player.Options)];
         var active = Shell.Active;
         if (_song is not null)
@@ -251,7 +247,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         AutoplayReview = _play.Review is not null && request.Review is null;
         // Reviews show it too: seeking back rebuilds the lanes, which takes a shown banner down.
         Shell.Gameplay.EndBanner = _mode.EndBanner;
-        Shell.Gameplay.ArcadeScore = Shell.Arcade.ArcadeScore;
+        Shell.Gameplay.Rules = Shell.Rules;
         // A course saves apart, whole (saveCourse).
         // A play while the skin editor runs is voided too: movies may change under it, nothing is saved or sent.
         _play.Voided = request.Review is not null || !_mode.RealPlay || _mode.SeveralSongs || Shell.DevAutoplay || Shell.SkinEditing;
@@ -283,8 +279,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             Shell.Gameplay.Publish("player.replay", LumenHostValue.FromBoolean(request.Review is not null || lane == request.Ghost?.ReplayLane), lane);
             Shell.Gameplay.Publish("play.level", lane < players.Length && _song?.Level(players[lane].Course) is { } stars
                 ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined, lane);
-            // Told before the play's own score is saved. Not beside an arcade score, which is on another scale.
-            var best = lane < players.Length && !_mode.SeveralSongs && !Shell.Arcade.ArcadeScore
+            // Told before the play's own score is saved.
+            var best = lane < players.Length && !_mode.SeveralSongs
                 ? Shell.Best((int)players[lane].Player, players[lane].Chart.ToString()) : null;
             Shell.Gameplay.Publish("play.best", best is { Score: > 0 and var score }
                 ? LumenHostValue.FromNumber(score) : LumenHostValue.Undefined, lane);
@@ -1049,7 +1045,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
                 var sha = ChartHash.Compute(played, player.Course);
                 var id = Guid.NewGuid();
                 if (lane < Shell.Credit.Bests.Length)
-                    Shell.Credit.Bests[lane] = Shell.Arcade.ArcadeScore ? null : scores.PreviousBest(profile.Baid, sha, id) ?? Shell.Gameplay.Results[lane].Score;
+                    Shell.Credit.Bests[lane] = scores.PreviousBest(profile.Baid, sha, id, Shell.Rules)
+                        ?? Shell.Gameplay.Results[lane].ScoreBy(Shell.Rules);
                 // Failed plays are kept on this PC only (never uploaded, see ScoreStore.PendingPlays): the results'
                 // best then shows a hard song's progress; they get no crown or rank-in.
                 var cleared = Shell.Gameplay.Results[lane].Cleared;

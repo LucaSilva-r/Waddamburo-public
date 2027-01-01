@@ -486,12 +486,14 @@ internal sealed partial class SongSelectFlow
         var chartKey = descriptor?.Key;
         for (var side = 0; side < 2; side++)
         {
-            if (_bestChartKey[side] != chartKey || _bestPlayer[side] != TaikoGuest.Profiles[side]?.Baid)
+            if (_bestChartKey[side] != chartKey || _bestPlayer[side] != TaikoGuest.Profiles[side]?.Baid || _bestRules != Shell.Rules)
             {
                 _bestChartKey[side] = chartKey;
                 _bestPlayer[side] = TaikoGuest.Profiles[side]?.Baid;
                 _best[side] = chartKey is { } k ? Shell.Best(side, k.ToString()) : null;
             }
+            if (side == 1)
+                _bestRules = Shell.Rules;
             movie.Publish("best.score", _best[side] is { } best ? LumenHostValue.FromNumber(best.Score) : LumenHostValue.Undefined, side + 1);
             movie.Publish("best.crown", _best[side] is { } crowned ? LumenHostValue.FromString(crowned.Crown switch
             {
@@ -546,5 +548,6 @@ internal sealed partial class SongSelectFlow
     // The bests published last, per drum: for which chart and player.
     private readonly ChartKey?[] _bestChartKey = new ChartKey?[2];
     private readonly long?[] _bestPlayer = new long?[2];
+    private ScoreRules _bestRules;
     private readonly (long Score, Waddamburo.Game.Scores.TaikoCrown Crown)?[] _best = new (long, Waddamburo.Game.Scores.TaikoCrown)?[2];
 }

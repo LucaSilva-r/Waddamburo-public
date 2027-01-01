@@ -122,7 +122,10 @@ public sealed class ScoreSavingTests
         // Drumroll hits only (the balloon's 3 are not counted), beside the half-second roll's 30 frames.
         Assert.Equal((30, 30), (result.Rolls, result.RollMax));
         // 1000 + Good in Go-Go (1000 / 20 * 10 * 1.2) doubled (a big note always scores big), 30 rolls x 120, 2 x 360 + 6000.
-        Assert.Equal(1000 + 1200 + 30 * 120 + 2 * 360 + 6000, result.ArcadeScore);
+        Assert.Equal(1000 + 1200 + 30 * 120 + 2 * 360 + 6000, result.GreenScore);
+        // By Nijiiro's: a Great, half for the Good, and 100 a hit.
+        var each = TaikoScore.NijiiroNoteScore(chart, course);
+        Assert.Equal(each + (each + 19) / 20 * 10 + 33 * 100, result.NijiiroScore);
         Assert.Equal(229_086, result.Score); // the server keeps this one: a change here needs a new scoring version
         Assert.Equal(PlayRescore.Score(rescoreChart(), course, TaikoPlayOptions.None, null, replay, Windows), result);
     }
@@ -642,6 +645,8 @@ public sealed class ScoreSavingTests
                     ALTER TABLE plays DROP COLUMN medal_sent_at; ALTER TABLE dan_plays DROP COLUMN medal_sent_at;
                     ALTER TABLE plays DROP COLUMN credit_id;
                     ALTER TABLE plays DROP COLUMN side; ALTER TABLE plays DROP COLUMN select_seconds;
+                    ALTER TABLE plays DROP COLUMN score_green; ALTER TABLE plays DROP COLUMN score_nijiiro; ALTER TABLE plays DROP COLUMN arcade_sent_at;
+                    ALTER TABLE remote_bests DROP COLUMN score_green; ALTER TABLE remote_bests DROP COLUMN score_nijiiro;
                     DROP TABLE remote_ai_plays;
                     PRAGMA user_version = 8;
                     """;
@@ -681,7 +686,12 @@ public sealed class ScoreSavingTests
                 read.CommandText = "PRAGMA user_version";
                 version = Convert.ToInt32(read.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
                 using var back = connection.CreateCommand();
-                back.CommandText = $"ALTER TABLE plays DROP COLUMN ai_challenge; ALTER TABLE plays DROP COLUMN ai_version; PRAGMA user_version = {version - 4}"; // before the osu! key step: it runs again
+                back.CommandText = $"""
+                    ALTER TABLE plays DROP COLUMN ai_challenge; ALTER TABLE plays DROP COLUMN ai_version;
+                    ALTER TABLE plays DROP COLUMN score_green; ALTER TABLE plays DROP COLUMN score_nijiiro; ALTER TABLE plays DROP COLUMN arcade_sent_at;
+                    ALTER TABLE remote_bests DROP COLUMN score_green; ALTER TABLE remote_bests DROP COLUMN score_nijiiro;
+                    PRAGMA user_version = {version - 5};
+                    """; // before the osu! key step: it runs again
                 back.ExecuteNonQuery();
             }
             using var updated = new ScoreStore(path);
@@ -853,6 +863,68 @@ public sealed class ScoreSavingTests
         {
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task ArcadeScoresHaveTheirOwnBestsAndReachTheServerAfterTheirPlays()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"waddamburo-scores-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var store = new ScoreStore(path);
+            var key = chart().Key;
+            void save(Guid id, long score, long green, long nijiiro) => store.Save(new PlayRecord(id, 42, "sha", key, "normal",
+                new TaikoPlayResult(TaikoCourse.Oni, score, 3, 0, 1, 3, 0, 50, true) { GreenScore = green, NijiiroScore = nijiiro },
+                DateTimeOffset.UtcNow, new TaikoReplay().Encode()), ChartUpload.From(chart(), TaikoCourse.Oni, null));
+            long?[] bests() => [.. Enum.GetValues<ScoreRules>().Select(rules => store.Best(42, key.ToString(), rules)?.Score)];
+            var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+            save(first, 900, 90, 950);
+            save(second, 800, 120, 940);
+            // Each by its own rules, whichever play it is from.
+            Assert.Equal([900, 120, 950], bests());
+            Assert.Equal(90, store.PreviousBest(42, "sha", second, ScoreRules.Green));
+            // Other machines' count too; one that never sent its arcade scores takes nothing away.
+            store.ReplaceRemoteBests(42, [new RemoteBest("sha", 1000, 2) { ScoreNijiiro = 990 }]);
+            Assert.Equal([1000, 120, 990], bests());
+            store.ReplaceRemoteBests(42, [new RemoteBest("sha", 1000, 2)]);
+            Assert.Equal([1000, 120, 950], bests());
+            Assert.Equal(TaikoCrown.FullCombo, store.Best(42, key.ToString(), ScoreRules.Green)?.Crown);
+
+            // Sent once their plays are there, once; kept for later by a server that does not know them yet.
+            Assert.Empty(store.PendingArcadeScores(null, 10));
+            await new ScoreClient(new HttpClient(new ArcadeServer(HttpStatusCode.NotFound)) { BaseAddress = new Uri("http://localhost/") }).SyncAsync(store, 42);
+            Assert.Equal(2, store.PendingArcadeScores(42, 10).Count);
+            var server = new ArcadeServer(HttpStatusCode.NoContent);
+            await new ScoreClient(new HttpClient(server) { BaseAddress = new Uri("http://localhost/") }).SyncAsync(store, 42);
+            Assert.Contains($"\"id\":\"{first}\",\"score_green\":90,\"score_nijiiro\":950", server.Sent);
+            Assert.Empty(store.PendingArcadeScores(42, 10));
+            // Scored again under newer rules: they go again.
+            store.UpdateScore(first, new TaikoPlayResult(TaikoCourse.Oni, 900, 3, 0, 1, 3, 0, 50, true) { GreenScore = 130, NijiiroScore = 1 },
+                PlayRecord.CurrentScoringVersion);
+            Assert.Equal(130, Assert.Single(store.PendingArcadeScores(42, 10)).ScoreGreen);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
+    private sealed class ArcadeServer(HttpStatusCode arcade) : HttpMessageHandler
+    {
+        public string Sent { get; private set; } = "";
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == "/api/wdb/plays/arcade-scores")
+            {
+                Sent += await request.Content!.ReadAsStringAsync(cancellationToken);
+                return new(arcade);
+            }
+            return request.RequestUri.AbsolutePath == "/api/wdb/plays"
+                ? new(HttpStatusCode.OK) { Content = new StringContent("{\"accepted\":[],\"missing_charts\":[]}", System.Text.Encoding.UTF8, "application/json") }
+                : new(HttpStatusCode.NotFound);
         }
     }
 

@@ -197,7 +197,11 @@ note's second 16-bit field is taken as step × 4).
 
 ### Nijiiro (AC16) scoring
 
-Shown with `arcade_score` on Nijiiro's screens, for songs of every library (never kept or ranked):
+Shown with `arcade_score` on Nijiiro's screens, for songs of every library (elsewhere the AC15 rules above). Every play is
+counted by both games' rules beside ours and keeps all three (`score`, `score_green`, `score_nijiiro`), so the best scores
+and Nijiiro's ranks follow the setting. The server keeps the arcade ones as sent, for the player's own bests on other
+machines; it never checks or ranks them. Plays from before get theirs from their replays (`ScoreSync`), with the worked-out
+value below where the song table's is not stored with the chart. The rules:
 
 - Every Great is one value per chart; a Good is half of it, rounded up to ten as in 真打 (W1).
 - No combo growth, 100-combo bonus, Go-Go factor or big-note bonus.
@@ -213,7 +217,7 @@ V8.18's 3,614 values exactly and 3,598 within ten; the rest are mostly charts wi
 Nijiiro's songs newer than Green keep one filler per course in the fumen's own score fields (540/125, 660/162, 590/140,
 420/90). By Green's rules those are estimated like a TJA without `SCOREINIT`.
 
-**Status: implemented** (`TaikoScore.NijiiroNoteScore`, `PlayableChart.NoteScore`).
+**Status: implemented** (`TaikoScore.Nijiiro`, `TaikoScore.NijiiroNoteScore`).
 
 ## Soul gauge (W2, W3, F)
 

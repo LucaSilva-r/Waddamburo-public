@@ -7,7 +7,15 @@ namespace Waddamburo.Services.Scores;
 
 
 /// <summary>A player's best on one chart, as the server keeps it (crown 0 none, 1 clear, 2 full combo).</summary>
-public sealed record RemoteBest(string Sha256, long Score, int Crown);
+public sealed record RemoteBest(string Sha256, long Score, int Crown)
+{
+    /// <summary>The best by each game's own rules, as its players' games sent them (null: none has).</summary>
+    public long? ScoreGreen { get; init; }
+    public long? ScoreNijiiro { get; init; }
+}
+
+/// <summary>An uploaded play's scores by the games' own rules; the server keeps them as sent, for the player's own bests.</summary>
+public sealed record UploadArcadeScore(Guid Id, long ScoreGreen, long ScoreNijiiro);
 
 /// <summary>One of a player's last plays on the server (any machine): its chart, course and time.</summary>
 public sealed record RemotePlay(string Sha256, int Course, DateTimeOffset PlayedAt);
@@ -429,6 +437,14 @@ public sealed class ScoreStore : IDisposable
         "ALTER TABLE plays ADD COLUMN ai_version INTEGER NOT NULL DEFAULT 1;",
         // Commands right before a TJA's #BRANCHSTART now reach every route: those charts' hashes moved.
         "DELETE FROM chart_hashes WHERE chart_key GLOB 'Tja:*';",
+        // The score by each game's own rules (arcade_score), beside ours. Null: a play from before, until it is scored again.
+        """
+        ALTER TABLE plays ADD COLUMN score_green INTEGER;
+        ALTER TABLE plays ADD COLUMN score_nijiiro INTEGER;
+        ALTER TABLE plays ADD COLUMN arcade_sent_at TEXT;
+        ALTER TABLE remote_bests ADD COLUMN score_green INTEGER;
+        ALTER TABLE remote_bests ADD COLUMN score_nijiiro INTEGER;
+        """,
     ];
 
     private readonly SqliteConnection _connection;
@@ -585,7 +601,7 @@ public sealed class ScoreStore : IDisposable
     }
 
     /// <summary>
-    /// Plays scored under older rules than <paramref name="version"/>, with what rescoring them needs: the
+    /// Plays scored under older rules than <paramref name="version"/> or without their arcade scores, with what rescoring them needs: the
     /// chart's stored notes (gzipped canonical form) and its source.
     /// </summary>
     public List<OutdatedPlay> OutdatedPlays(int version)
@@ -596,7 +612,7 @@ public sealed class ScoreStore : IDisposable
             command.CommandText = """
                 SELECT plays.id, charts.notes, charts.source, plays.options, plays.seed, plays.replay
                 FROM plays JOIN charts ON charts.sha256 = plays.chart_sha256
-                WHERE plays.scoring_version < $version ORDER BY plays.played_at
+                WHERE plays.scoring_version < $version OR plays.score_green IS NULL OR plays.score_nijiiro IS NULL ORDER BY plays.played_at
                 """;
             command.Parameters.AddWithValue("$version", version);
             using var reader = command.ExecuteReader();
@@ -655,7 +671,8 @@ public sealed class ScoreStore : IDisposable
             using var command = _connection.CreateCommand();
             command.CommandText = """
                 UPDATE plays SET course = $course, score = $score, great = $great, good = $good, miss = $miss,
-                    max_combo = $max_combo, rolls = $rolls, gauge = $gauge, cleared = $cleared, scoring_version = $version
+                    max_combo = $max_combo, rolls = $rolls, gauge = $gauge, cleared = $cleared, scoring_version = $version,
+                    score_green = $green, score_nijiiro = $nijiiro, arcade_sent_at = NULL
                 WHERE id = $id
                 """;
             command.Parameters.AddWithValue("$id", id.ToString());
@@ -669,6 +686,8 @@ public sealed class ScoreStore : IDisposable
             command.Parameters.AddWithValue("$gauge", result.GaugeSegments);
             command.Parameters.AddWithValue("$cleared", result.Cleared);
             command.Parameters.AddWithValue("$version", version);
+            command.Parameters.AddWithValue("$green", result.GreenScore);
+            command.Parameters.AddWithValue("$nijiiro", result.NijiiroScore);
             command.ExecuteNonQuery();
         }
     }
@@ -701,14 +720,41 @@ public sealed class ScoreStore : IDisposable
         }
     }
 
-    public void MarkUploaded(IEnumerable<Guid> ids)
+    /// <summary>Plays the server has without their arcade scores, oldest first: one player's, or everyone's (null: a cabinet).</summary>
+    public List<UploadArcadeScore> PendingArcadeScores(long? baid, int limit)
+    {
+        lock (_connection)
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT id, score_green, score_nijiiro FROM plays
+                WHERE ($baid IS NULL OR baid = $baid) AND baid <> 0 AND (cleared = 1 OR mode = 'ai_battle')
+                    AND uploaded_at IS NOT NULL AND upload_blocked = 0 AND arcade_sent_at IS NULL
+                    AND score_green IS NOT NULL AND score_nijiiro IS NOT NULL
+                ORDER BY played_at LIMIT $limit
+                """;
+            command.Parameters.AddWithValue("$baid", (object?)baid ?? DBNull.Value);
+            command.Parameters.AddWithValue("$limit", limit);
+            using var reader = command.ExecuteReader();
+            var scores = new List<UploadArcadeScore>();
+            while (reader.Read())
+                scores.Add(new(Guid.Parse(reader.GetString(0)), reader.GetInt64(1), reader.GetInt64(2)));
+            return scores;
+        }
+    }
+
+    public void MarkArcadeScoresSent(IEnumerable<Guid> ids) => mark("arcade_sent_at", ids);
+
+    public void MarkUploaded(IEnumerable<Guid> ids) => mark("uploaded_at", ids);
+
+    private void mark(string column, IEnumerable<Guid> ids)
     {
         lock (_connection)
         {
             using var transaction = _connection.BeginTransaction();
             using var command = _connection.CreateCommand();
             command.Transaction = transaction;
-            command.CommandText = "UPDATE plays SET uploaded_at = $at WHERE id = $id";
+            command.CommandText = $"UPDATE plays SET {column} = $at WHERE id = $id";
             var at = command.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
             var id = command.Parameters.Add("$id", SqliteType.Text);
             foreach (var value in ids)
@@ -755,12 +801,16 @@ public sealed class ScoreStore : IDisposable
             INSERT INTO plays (id, baid, chart_sha256, chart_key, course, mode, score, great, good, miss,
                 max_combo, rolls, gauge, cleared, scoring_version, engine_version, played_at, replay,
                 audio_offset_ms, input_offset_ms, options, seed, ai_won, ai_sections, ai_support, ai_points,
-                hit_median, hit_variance, ai_session_id, ai_ranked, ai_base_sha256, ai_prior_median, ai_prior_variance, ai_challenge, upload_blocked, ai_section_counts, credit_id, side, select_seconds, ai_version)
+                hit_median, hit_variance, ai_session_id, ai_ranked, ai_base_sha256, ai_prior_median, ai_prior_variance, ai_challenge, upload_blocked, ai_section_counts, credit_id, side, select_seconds, ai_version,
+                score_green, score_nijiiro)
             VALUES ($id, $baid, $sha, $key, $course, $mode, $score, $great, $good, $miss,
                 $combo, $rolls, $gauge, $cleared, $version, $engine, $at, $replay, $audio_offset, $input_offset,
-                $options, $seed, $ai_won, $ai_sections, $ai_support, $ai_points, $hit_median, $hit_variance, $ai_session_id, $ai_ranked, $ai_base, $ai_prior_median, $ai_prior_variance, $ai_challenge, $upload_blocked, $ai_section_counts, $credit_id, $side, $select_seconds, $ai_version)
+                $options, $seed, $ai_won, $ai_sections, $ai_support, $ai_points, $hit_median, $hit_variance, $ai_session_id, $ai_ranked, $ai_base, $ai_prior_median, $ai_prior_variance, $ai_challenge, $upload_blocked, $ai_section_counts, $credit_id, $side, $select_seconds, $ai_version,
+                $green, $nijiiro)
             """;
         command.Parameters.AddWithValue("$side", play.Side);
+        command.Parameters.AddWithValue("$green", result.GreenScore);
+        command.Parameters.AddWithValue("$nijiiro", result.NijiiroScore);
         command.Parameters.AddWithValue("$ai_version", play.Battle?.Version ?? 1);
         command.Parameters.AddWithValue("$select_seconds", (object?)play.SelectSeconds ?? DBNull.Value);
         command.Parameters.AddWithValue("$ai_section_counts", (object?)play.Battle?.SectionCounts ?? DBNull.Value);
@@ -995,10 +1045,18 @@ public sealed class ScoreStore : IDisposable
     /// </summary>
     // Every best of a player, loaded in one query and kept until the database changes: song select asks on every
     // cursor move, and each query on the Switch's SD card costs milliseconds of the frame.
-    private readonly Dictionary<long, Dictionary<string, (long Score, TaikoCrown Crown)>> _bests = [];
+    private readonly Dictionary<(long Baid, ScoreRules Rules), Dictionary<string, (long Score, TaikoCrown Crown)>> _bests = [];
     private long _bestsChanges = -1;
 
-    public (long Score, TaikoCrown Crown)? Best(long baid, string chartKey)
+    // The column a score by these rules is kept in (a game's own: null where it is not known).
+    private static string column(ScoreRules rules) => rules switch
+    {
+        ScoreRules.Green => "score_green",
+        ScoreRules.Nijiiro => "score_nijiiro",
+        _ => "score",
+    };
+
+    public (long Score, TaikoCrown Crown)? Best(long baid, string chartKey, ScoreRules rules = ScoreRules.Waddamburo)
     {
         lock (_connection)
         {
@@ -1009,24 +1067,24 @@ public sealed class ScoreStore : IDisposable
                 _bests.Clear();
                 _bestsChanges = now;
             }
-            if (!_bests.TryGetValue(baid, out var bests))
-                _bests[baid] = bests = queryBests(baid);
+            if (!_bests.TryGetValue((baid, rules), out var bests))
+                _bests[(baid, rules)] = bests = queryBests(baid, rules);
             return bests.TryGetValue(chartKey, out var best) ? best : null;
         }
     }
 
-    private Dictionary<string, (long Score, TaikoCrown Crown)> queryBests(long baid)
+    private Dictionary<string, (long Score, TaikoCrown Crown)> queryBests(long baid, ScoreRules rules)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = """
-            SELECT chart_key, MAX(score), MAX(crown) FROM (
-                SELECT chart_key, score, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) AS crown FROM plays
+        command.CommandText = $"""
+            SELECT chart_key, IFNULL(MAX(score), 0), MAX(crown) FROM (
+                SELECT chart_key, {column(rules)} AS score, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) AS crown FROM plays
                     WHERE baid = $baid AND (options & 2) = 0
                 UNION ALL
-                SELECT hashes.chart_key, score, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) FROM plays
+                SELECT hashes.chart_key, {column(rules)}, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) FROM plays
                 JOIN chart_hashes hashes ON hashes.sha256 = plays.chart_sha256 WHERE plays.baid = $baid AND (plays.options & 2) = 0
                 UNION ALL
-                SELECT hashes.chart_key, bests.score, bests.crown FROM remote_bests bests
+                SELECT hashes.chart_key, bests.{column(rules)}, bests.crown FROM remote_bests bests
                 JOIN chart_hashes hashes ON hashes.sha256 = bests.sha256 WHERE bests.baid = $baid
             ) GROUP BY chart_key
             """;
@@ -1195,16 +1253,23 @@ public sealed class ScoreStore : IDisposable
             }
             using var command = _connection.CreateCommand();
             command.Transaction = transaction;
-            command.CommandText = "INSERT OR REPLACE INTO remote_bests (baid, sha256, score, crown) VALUES ($baid, $sha, $score, $crown)";
+            command.CommandText = """
+                INSERT OR REPLACE INTO remote_bests (baid, sha256, score, crown, score_green, score_nijiiro)
+                VALUES ($baid, $sha, $score, $crown, $green, $nijiiro)
+                """;
             command.Parameters.AddWithValue("$baid", baid);
             var sha = command.Parameters.Add("$sha", SqliteType.Text);
             var score = command.Parameters.Add("$score", SqliteType.Integer);
             var crown = command.Parameters.Add("$crown", SqliteType.Integer);
+            var green = command.Parameters.Add("$green", SqliteType.Integer);
+            var nijiiro = command.Parameters.Add("$nijiiro", SqliteType.Integer);
             foreach (var best in bests)
             {
                 sha.Value = best.Sha256;
                 score.Value = best.Score;
                 crown.Value = best.Crown;
+                green.Value = (object?)best.ScoreGreen ?? DBNull.Value;
+                nijiiro.Value = (object?)best.ScoreNijiiro ?? DBNull.Value;
                 command.ExecuteNonQuery();
             }
             transaction.Commit();
@@ -1407,16 +1472,16 @@ public sealed class ScoreStore : IDisposable
     /// The player's best score on a chart before <paramref name="excluding"/> (the play just saved):
     /// local plays and the server's best. Null when there is none.
     /// </summary>
-    public long? PreviousBest(long baid, string sha256, Guid excluding)
+    public long? PreviousBest(long baid, string sha256, Guid excluding, ScoreRules rules = ScoreRules.Waddamburo)
     {
         lock (_connection)
         {
             using var command = _connection.CreateCommand();
-            command.CommandText = """
+            command.CommandText = $"""
                 SELECT MAX(score) FROM (
-                    SELECT score FROM plays WHERE baid = $baid AND chart_sha256 = $sha AND id != $id
+                    SELECT {column(rules)} AS score FROM plays WHERE baid = $baid AND chart_sha256 = $sha AND id != $id
                     UNION ALL
-                    SELECT score FROM remote_bests WHERE baid = $baid AND sha256 = $sha
+                    SELECT {column(rules)} FROM remote_bests WHERE baid = $baid AND sha256 = $sha
                 )
                 """;
             command.Parameters.AddWithValue("$baid", baid);

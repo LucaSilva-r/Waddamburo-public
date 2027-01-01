@@ -29,8 +29,13 @@ public sealed record TaikoPlayResult(
     /// </summary>
     public int BalloonHits { get; init; }
 
-    /// <summary>The score by the chart's own rules (<see cref="TaikoScore.Arcade"/>), for the arcade_score setting.</summary>
-    public long ArcadeScore { get; init; }
+    /// <summary>The score by Green's rules (<see cref="TaikoScore.Arcade"/>), for the arcade_score setting.</summary>
+    public long GreenScore { get; init; }
+
+    /// <summary>The score by Nijiiro's rules (<see cref="TaikoScore.Nijiiro"/>), for the same.</summary>
+    public long NijiiroScore { get; init; }
+
+    public long ScoreBy(ScoreRules rules) => rules switch { ScoreRules.Green => GreenScore, ScoreRules.Nijiiro => NijiiroScore, _ => Score };
 
     /// <summary>What the play is worth in pp (<see cref="Scores.TaikoPerformance"/>); set by the rescorer for the score server (0 elsewhere).</summary>
     public double Performance { get; init; }

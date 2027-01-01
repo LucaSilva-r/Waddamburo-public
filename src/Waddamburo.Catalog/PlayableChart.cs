@@ -331,15 +331,9 @@ public sealed record PlayableChart
     /// </summary>
     public int? ShinuchiBase { get; init; }
 
-    /// <summary>What Nijiiro's song table says a note of this chart is worth (its songs only). Like <see cref="NoteScore"/> only
-    /// for the arcade score shown: not in <see cref="ChartHash"/>.</summary>
+    /// <summary>What Nijiiro's song table says a note of this chart is worth (its songs only). Only for
+    /// the arcade score: not in <see cref="ChartHash"/>.</summary>
     public int? NijiiroNoteScore { get; init; }
-
-    /// <summary>
-    /// Scored by Nijiiro's rules: every Great is worth this, a Good half of it (rounded up to ten), and every drumroll and
-    /// balloon hit 100. No combo growth, 100-combo bonus, Go-Go factor, big note bonus or bonus for a pop. Null: not.
-    /// </summary>
-    public int? NoteScore { get; init; }
 
     /// <summary>
     /// The chart's 譜面分岐, when it has one: its notes then carry <see cref="PlayableHitObject.Branch"/>
@@ -480,7 +474,6 @@ public sealed record PlayableChart
             ScoreDiff = ScoreDiff,
             ShinuchiBase = ShinuchiBase,
             NijiiroNoteScore = NijiiroNoteScore,
-            NoteScore = NoteScore,
             Effects = Effects,
             Lyrics = Lyrics,
         };

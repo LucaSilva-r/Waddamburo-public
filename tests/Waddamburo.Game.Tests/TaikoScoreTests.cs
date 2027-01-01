@@ -304,17 +304,20 @@ public sealed class TaikoScoreTests
     {
         var chart = chartWithNotes(150) with
         {
-            NoteScore = 1930, ScoreInit = 1000, ScoreDiff = 100,
+            NijiiroNoteScore = 1930, ScoreInit = 1000, ScoreDiff = 100,
             LongNotes = [new PlayableLongNote(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), PlayableLongNoteKind.Balloon, 2)],
         };
         var score = new TaikoScore(chart);
         for (var index = 0; index < 150; index++)
             score.Apply(judgement(index, index == 0 ? TaikoHitResult.Good : TaikoHitResult.Great, big: index == 1), TimeSpan.Zero);
-        score.Apply(judgement(1, TaikoHitResult.Great, big: true, completed: true), TimeSpan.Zero);
-        Assert.Equal(970 + 149 * 1930, score.Arcade);
+        Assert.True(score.Apply(judgement(1, TaikoHitResult.Great, big: true, completed: true), TimeSpan.Zero)); // its points pop up now
+        Assert.Equal(970 + 149 * 1930, score.Nijiiro);
         for (var hit = 1; hit <= 2; hit++)
             score.Apply(new TaikoLongNoteProgress(0, chart.LongNotes[0], hit, hit == 2), TimeSpan.FromSeconds(1));
-        Assert.Equal(970 + 149 * 1930 + 200, score.Arcade);
+        Assert.Equal(970 + 149 * 1930 + 200, score.Nijiiro);
+        var restored = new TaikoScore(chart);
+        restored.Restore(score.State);
+        Assert.Equal((score.Nijiiro, score.Arcade, score.Shown), (restored.By(ScoreRules.Nijiiro), restored.By(ScoreRules.Green), restored.By(ScoreRules.Waddamburo)));
     }
 
     /// <summary>A Nijiiro song newer than Green has filler for Green's rates: scored as a chart without any.</summary>

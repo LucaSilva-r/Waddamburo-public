@@ -19,6 +19,7 @@ namespace Waddamburo.Services.Scores;
 [JsonSerializable(typeof(ScoreClient.DeviceTokenRequest))]
 [JsonSerializable(typeof(ScoreClient.RankingsRequest))]
 [JsonSerializable(typeof(ScoreClient.PlaysRequest))]
+[JsonSerializable(typeof(ScoreClient.ArcadeScoresRequest))]
 [JsonSerializable(typeof(ScoreClient.AiBattleRequest))]
 [JsonSerializable(typeof(Waddamburo.Game.Gameplay.AiBattleSession))]
 [JsonSerializable(typeof(ScoreClient.BestsResult))]

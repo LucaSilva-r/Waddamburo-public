@@ -109,7 +109,7 @@
   "settings.dev_no_focus_pause": "Keep playing unfocused",
   "settings.dev_no_focus_pause.hint": "Development builds: leaving the window doesn't pause a song.",
   "settings.arcade_score": "Original Arcade Score",
-  "settings.arcade_score.hint": "Show the score as the game you play counts it (Green's or Nijiiro's rules), during songs and on the results. Records and leaderboards always use the 1,000,000 score.",
+  "settings.arcade_score.hint": "Show the score as the game you play counts it (Green's or Nijiiro's rules), during songs, on the results and as your best scores and ranks. Leaderboards, rewards and online play always use the 1,000,000 score.",
   "settings.arcade_hud": "Arcade Timer & Song Number",
   "settings.arcade_hud.hint": "Song Select's timer, the song number and the Free Play line, as on a cabinet. They don't count at home.",
   "settings.show_oni.hint": "Song Select shows the Oni course at once. Off: the original, where Oni appears after hitting the right rim repeatedly.",

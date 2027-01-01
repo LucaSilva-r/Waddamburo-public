@@ -415,9 +415,9 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # arcade_score (also in the Settings menu): songs and results show the arcade's own score, by Green's rules or on
-        # Nijiiro's screens by Nijiiro's (one value a note, about 1,000,000 for a perfect play). Records and
-        # leaderboards always use the score out of 1,000,000.
+        # arcade_score (also in the Settings menu): songs, results and your best scores show the arcade's own score, by
+        # Green's rules or on Nijiiro's screens by Nijiiro's (one value a note, about 1,000,000 for a perfect play).
+        # Leaderboards, rewards and online play always use the score out of 1,000,000.
         arcade_score = false
 
         """,
@@ -565,7 +565,7 @@ public sealed partial record ArcadeSettings
     /// <summary>Home: songs play themselves (a reviewed play, never saved).</summary>
     public bool Autoplay { get; init; }
 
-    /// <summary>Songs and results show the chart's own arcade score; records and leaderboards keep the 1,000,000 one.</summary>
+    /// <summary>Songs, results and bests show the game's own arcade score; leaderboards and rewards keep the 1,000,000 one.</summary>
     public bool ArcadeScore { get; init; }
 
     /// <summary>Home: the arcade's timer, song number and free-play line show.</summary>

@@ -4,7 +4,10 @@ namespace Waddamburo.Game.Gameplay;
 
 public readonly record struct TaikoScoreState(long Arcade, int Combo, int RollHits, int BalloonHits,
     int PendingStrongIndex, long PendingStrongPoints, double Hits = 0, int Judged = 0, double Balloons = 0, double ComboPoints = 0,
-    int BalloonsBegun = 0, double PerfectComboPoints = 0, int NextNote = 0, long Shown = 0);
+    int BalloonsBegun = 0, double PerfectComboPoints = 0, int NextNote = 0, long Shown = 0, long Nijiiro = 0);
+
+/// <summary>Whose rules a score goes by: ours (kept, ranked), or the arcade's of one of the games (arcade_score).</summary>
+public enum ScoreRules { Waddamburo, Green, Nijiiro }
 
 /// <summary>
 /// One-player score accumulated from accepted gameplay events. <see cref="Value"/> is the score plays are kept and ranked
@@ -37,13 +40,17 @@ public sealed class TaikoScore
     // From each note on (by its index, and past the last): the most a route still has, in notes and in combo points.
     private readonly (int Notes, double Combo)[] _left;
     private int _nextNote;
+    private readonly int _nijiiroNote;
+    private long _nijiiro;
 
     /// <param name="chart">The chart played.</param>
     /// <param name="goodWindow">The chart's Good window: a note hittable while Go-Go is on counts as Go-Go.</param>
-    public TaikoScore(PlayableChart chart, TimeSpan goodWindow = default)
+    /// <param name="course">Its course, for a note's value by Nijiiro's rules.</param>
+    public TaikoScore(PlayableChart chart, TimeSpan goodWindow = default, TaikoCourse course = TaikoCourse.Oni)
     {
         _chart = chart ?? throw new ArgumentNullException(nameof(chart));
         _goodWindow = goodWindow;
+        _nijiiroNote = NijiiroNoteScore(chart, course);
         // Nijiiro's songs newer than Green carry the same filler in place of Green's rates: estimated instead.
         if (chart.NijiiroNoteScore is not null && (chart.ScoreInit, chart.ScoreDiff) is (540, 125) or (660, 162) or (590, 140) or (420, 90))
             chart = chart with { ScoreInit = null, ScoreDiff = null };
@@ -127,20 +134,30 @@ public sealed class TaikoScore
 
     /// <summary>The score by the chart's own rules (its SCOREINIT/SCOREDIFF, 真打, or Nijiiro's).</summary>
     public long Arcade { get; private set; }
+
+    /// <summary>
+    /// The score by Nijiiro's rules: every Great is worth the same (<see cref="NijiiroNoteScore"/>), a Good half of it (rounded
+    /// up to ten), and every drumroll and balloon hit 100. A dan course's is <see cref="Arcade"/>: it is ranked.
+    /// </summary>
+    public long Nijiiro => _songs.Length > 0 ? Arcade : _nijiiro;
+
+    /// <summary>The score so far as a player who sees these rules is shown it.</summary>
+    public long By(ScoreRules rules) => rules switch { ScoreRules.Green => Arcade, ScoreRules.Nijiiro => Nijiiro, _ => Shown };
+
     public int Combo { get; private set; }
     public int RollHits { get; private set; }
     public int BalloonHits { get; private set; }
 
     /// <summary>Everything the score carries, to restore it at a point of a reviewed play.</summary>
     public TaikoScoreState State => new(Arcade, Combo, RollHits, BalloonHits, _pendingStrongIndex, _pendingStrongPoints,
-        _hits, _judged, _balloons, _comboPoints, _balloonsBegun, _perfectComboPoints, _nextNote, Shown);
+        _hits, _judged, _balloons, _comboPoints, _balloonsBegun, _perfectComboPoints, _nextNote, Shown, _nijiiro);
 
     public void Restore(TaikoScoreState state) =>
         (Arcade, Combo, RollHits, BalloonHits, _pendingStrongIndex, _pendingStrongPoints, _hits, _judged, _balloons, _comboPoints,
-            _balloonsBegun, _perfectComboPoints, _nextNote, Shown) =
+            _balloonsBegun, _perfectComboPoints, _nextNote, Shown, _nijiiro) =
         (state.Arcade, state.Combo, state.RollHits, state.BalloonHits, state.PendingStrongIndex, state.PendingStrongPoints,
             state.Hits, state.Judged, state.Balloons, state.ComboPoints, state.BalloonsBegun, state.PerfectComboPoints,
-            state.NextNote, state.Shown);
+            state.NextNote, state.Shown, state.Nijiiro);
 
     private double comboPoints(PlayableHitObject note, int combo) =>
         Math.Clamp(Math.Log(combo, 4), 0.5, s_longestCombo) * (isGoGo(note) ? 1.2 : 1);
@@ -164,11 +181,12 @@ public sealed class TaikoScore
         var previous = Value;
         if (judgement.StrongHitCompleted)
         {
-            if (judgement.NoteIndex == _pendingStrongIndex)
+            var completes = judgement.NoteIndex == _pendingStrongIndex;
+            if (completes)
                 Arcade += _pendingStrongPoints;
             _pendingStrongIndex = -1;
             _pendingStrongPoints = 0;
-            return Value != previous;
+            return completes; // told even where it adds nothing: the hit's points pop up with its second half
         }
 
         if (judgement.Result is not { } result) return false;
@@ -183,12 +201,7 @@ public sealed class TaikoScore
         _hits += share;
         _comboPoints += comboPoints(judgement.HitObject, Combo + 1) * share;
 
-        if (_chart.NoteScore is { } each)
-        {
-            Arcade += result == TaikoHitResult.Good ? (each + 19) / 20 * 10 : each;
-            Combo++;
-            return true;
-        }
+        _nijiiro += result == TaikoHitResult.Good ? (_nijiiroNote + 19) / 20 * 10 : _nijiiroNote;
 
         // 真打: the same value for every hit, a Good half of it rounded up to ten; no bonuses.
         if (_chart.ShinuchiBase is { } shinuchi)
@@ -215,7 +228,7 @@ public sealed class TaikoScore
         Combo++;
         if (Combo % 100 == 0)
             Arcade += 10000;
-        return Value != previous;
+        return true;
     }
 
     public bool Apply(TaikoLongNoteProgress progress, TimeSpan time)
@@ -234,7 +247,8 @@ public sealed class TaikoScore
         var points = progress.Note.IsBalloon
             ? progress.IsPopped ? 5000L : 300L
             : progress.Note.Kind == PlayableLongNoteKind.BigRoll ? 200L : 100L;
-        Arcade += _chart.NoteScore is not null ? 100 : goGo && _chart.ShinuchiBase is null ? points * 6 / 5 : points;
+        Arcade += goGo && _chart.ShinuchiBase is null ? points * 6 / 5 : points;
+        _nijiiro += 100;
         Shown = shown();
         return Arcade != previous;
     }
@@ -248,7 +262,7 @@ public sealed class TaikoScore
         numerator / (denominator * 10) * 10;
 
     /// <summary>
-    /// What a note is worth by Nijiiro's rules (<see cref="PlayableChart.NoteScore"/>): its table's value for its own songs,
+    /// What a note is worth by Nijiiro's rules (<see cref="Nijiiro"/>): its table's value for its own songs,
     /// else worked out as that table is. Every note Great, every balloon popped and the drumrolls hit at a fair pace come to
     /// just over 1,000,000.
     /// </summary>
