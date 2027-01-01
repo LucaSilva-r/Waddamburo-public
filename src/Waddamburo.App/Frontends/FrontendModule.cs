@@ -73,6 +73,11 @@ internal abstract class FrontendModule
     {
     }
 
+    /// <summary>The game closes: hooks the module keeps into it go (a restart is in the same process, and each would hold all of it).</summary>
+    public virtual void Closed()
+    {
+    }
+
     /// <summary>The movie source is ready, nothing loaded yet: where the game's movies and art come from.</summary>
     public virtual void SetUpMovies(GameShell shell)
     {

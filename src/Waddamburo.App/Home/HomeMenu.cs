@@ -161,6 +161,16 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
 
     /// <summary>The audio output settings the game runs with (set by the host).</summary>
     public static Func<(AudioOutputMode, string?, int, int, string?, int, int)> RunningAudio { get; set; } = static () => default;
+
+    /// <summary>Lets go of the game the hooks above ask (a restart runs the next one in the same process).</summary>
+    public static void Forget()
+    {
+        LayoutNames = static () => [];
+        ActiveLayout = static () => null;
+        LayoutFolder = static () => PlayerLayouts.Green;
+        TwoPlayerLayouts = static () => false;
+        RunningAudio = static () => default;
+    }
     private string? _declined;
     private string[] _pauseChoices = [];
 

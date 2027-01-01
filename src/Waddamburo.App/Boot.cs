@@ -50,6 +50,16 @@ public static class Boot
         // A restart runs again in this process (RestartExitCode): the last run's process-wide state goes first.
         Waddamburo.Game.Gameplay.TaikoGuest.Clear();
         Waddamburo.Platform.Sdl.TouchDrum.Reset();
+        // Hooks into the last game: each held all of it (200 MB and more) until the new one had loaded as much again.
+        Waddamburo.Lumen.Runtime.LumenPlayer.SkinSetting = null;
+        Waddamburo.Lumen.Provider.WdRequests.App = null;
+        Waddamburo.Platform.Sdl.Rendering.LumenRenderFrameAdapter.NearestSurfaces = null;
+        Waddamburo.App.Presentation.SceneTextures.Upscaler = null;
+        Waddamburo.App.Presentation.FolderArtPainter.Upscaled = null;
+        Waddamburo.App.Home.SettingsCatalog.OutputInUse = null;
+        Waddamburo.App.Home.HomeMenu.Forget();
+        Waddamburo.App.Presentation.GameGlyphs.Forget();
+        Waddamburo.App.Flow.SceneSwitcher.Collect();
         // The Switch: HTTPS through the console's own TLS (.NET's needs OpenSSL).
         if (Waddamburo.Platform.Sdl.PlatformInfo.IsSwitch)
         {

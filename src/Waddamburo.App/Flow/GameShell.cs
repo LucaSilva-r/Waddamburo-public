@@ -1241,6 +1241,7 @@ internal sealed partial class GameShell : IDisposable
         _libraries.Dispose();
         Sync.Dispose();
         _presence?.Dispose();
+        Module?.Closed();
     }
 
 }

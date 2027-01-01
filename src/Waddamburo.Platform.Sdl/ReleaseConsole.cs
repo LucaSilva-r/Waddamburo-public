@@ -173,12 +173,12 @@ public static partial class ReleaseConsole
                     _file = file;
                 }
             }
-            new Thread(static () =>
+            new Thread(() =>
             {
                 // The machine, for bug reports. Here: the registry reads don't hold up the start.
                 foreach (var part in SystemInfo.Describe().Skip(1)) // (the first line has the system)
                     Console.WriteLine($"Machine: {part.Replace("\t", " ", StringComparison.Ordinal)}");
-                while (true)
+                while (ReferenceEquals(_file, file)) // a restart opens its own, with a thread of its own
                 {
                     Thread.Sleep(250);
                     // Straight to the file: the main thread may have stopped inside the console's own lock.

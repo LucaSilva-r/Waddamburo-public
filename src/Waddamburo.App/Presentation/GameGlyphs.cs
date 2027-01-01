@@ -66,6 +66,13 @@ internal sealed class GameGlyphs
     /// <summary>Counts the changes of <see cref="Current"/>, for whoever keeps texts drawn with it.</summary>
     public static int Version { get; private set; }
 
+    /// <summary>Lets go of the letters and their sheets (tens of MB).</summary>
+    public static void Forget()
+    {
+        Current = null;
+        Version++;
+    }
+
     /// <summary>
     /// Takes the letters of an installation's font folder. <paramref name="english"/>: the menus are in English, whose
     /// words have a font of their own; what it lacks (Japanese titles) comes in the Japanese one.
