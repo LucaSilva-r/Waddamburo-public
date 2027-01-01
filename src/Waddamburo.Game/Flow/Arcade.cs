@@ -622,7 +622,7 @@ public sealed partial record ArcadeSettings
     /// <summary>Home: notices pop up as toasts and running jobs (a score submitting) show; off, they wait in the inbox.</summary>
     public bool Notifications { get; init; } = true;
 
-    /// <summary>Home, Taiko Green on a desktop: the touch buttons (back, notices, search, Scores) show for the mouse.</summary>
+    /// <summary>Home, Green and Nijiiro on a desktop: the touch buttons (back, notices, search, Scores) show for the mouse.</summary>
     public bool GreenMouseButtons { get; init; } = true;
 
     /// <summary>Upload new custom (TJA and osu!) plays; plays made while disabled stay local permanently.</summary>

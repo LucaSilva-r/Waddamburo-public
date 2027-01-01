@@ -399,7 +399,7 @@ internal static class SettingsCatalog
         ] : [],
         new(SettingsPage.Drums),
         new(Setting: toggle("settings.green_mouse_buttons", static s => s.GreenMouseButtons, static (s, v) => s with { GreenMouseButtons = v }),
-            Shown: static s => !Frontends.Frontend.For(s).TakesPointer && s.Home && !PlatformInfo.IsMobile),
+            Shown: static s => Frontends.Frontend.For(s) is { TakesPointer: false } or { CornerButtons: false } && s.Home && !PlatformInfo.IsMobile),
         new(SettingsPage.Game),
         new(Shown: static s => !s.WaddamburoFrontend, Setting: toggle("service.timer_freeze", static s => s.TimerFreeze, static (s, v) => s with { TimerFreeze = v })),
         new(Shown: static s => Frontends.Frontend.For(s).Waiwai, Setting: toggle("settings.waiwai_first", static s => s.WaiwaiFirst, static (s, v) => s with { WaiwaiFirst = v })),

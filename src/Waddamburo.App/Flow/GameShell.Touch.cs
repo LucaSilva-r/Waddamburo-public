@@ -97,11 +97,11 @@ internal sealed partial class GameShell
         var results = (Active.Id == FlowScenes.Result || Active.Id == FlowScenes.AiTutorial) && !Application.OverlayOpen;
         Application.TouchNotices = !skinButtons && !attract && !results && !Application.OverlayOpen && _notices is not null && !Scenes.OnLane && !_search.IsOpen;
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
-        // Green at home: its buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own); not
+        // Green and Nijiiro at home: their buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own); not
         // over a lane, where Escape pauses (the back arrow there is for touch).
         var touch = PlatformInfo.IsMobile || Application.TouchActive;
         // Nor over the results, whose top right they covered (an overlay opened there has them).
-        Application.MouseTouchButtons = (!Frontend.TakesPointer || taikOnline) && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane
+        Application.MouseTouchButtons = ours && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane
             && (Active.Id != FlowScenes.Result || Application.OverlayOpen);
         var buttons = touch || Application.MouseTouchButtons;
         Application.TouchKeys = !skinButtons && buttons ? touchKeys() : [];
