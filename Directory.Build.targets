@@ -11,5 +11,8 @@
        with this). 7 of 9: compact the large-object heap when it is mostly free. -->
   <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+    <!-- Arrays count as large from 1 MB, not 85 KB: every few large ones cost a full collection, 54 of them (10 to 40 ms
+         each on a phone) while the screens ahead load. 24 with this. -->
+    <RuntimeHostConfigurationOption Include="System.GC.LOHThreshold" Value="1000000" />
   </ItemGroup>
 </Project>

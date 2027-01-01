@@ -189,6 +189,7 @@ public sealed unsafe partial class SdlApplication
         var hitchTrace = DiagnosticSwitches.HitchTrace;
         long previousFrameEnd = 0;
         (int Gen0, int Gen1, int Gen2, TimeSpan Pause) hitchGc = default;
+        long sentBefore = 0, sentLast = 0;
         using var frameProfile = DiagnosticSwitches.GameplayFrameProfile
             ? new FrameProfile() : null;
         var previousProfileEligible = false;
@@ -661,14 +662,17 @@ public sealed unsafe partial class SdlApplication
             {
                 // With the collections and GC pause time since the last report: a hitch that is GC shows here.
                 var (gen0, gen1, gen2, pause) = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalPauseDuration());
+                // This frame's uploads and the last one's (the render thread's times are of the frame before).
+                var sent = BgfxSupport.CopiedBytes - sentBefore;
                 // The whole frame, too: a stall in present or a descheduled thread is in neither update nor render.
                 if (frameInputTime + updateTime + renderTime > hitchAt || elapsed > hitchAt)
                     Console.Error.WriteLine($"Frame hitch at tick {simulationTicks}: frame {elapsed.TotalMilliseconds:F0} ms, "
                         + $"between frames {betweenFrames.TotalMilliseconds:F0} ms, input {frameInputTime.TotalMilliseconds:F0} ms (judged per frame), update {updateTime.TotalMilliseconds:F0} ms "
                         + $"({update.ExecutedTicks} ticks), render {renderTime.TotalMilliseconds:F0} ms; GC since last "
-                        + $"{gen0 - hitchGc.Gen0}/{gen1 - hitchGc.Gen1}/{gen2 - hitchGc.Gen2} (gen0/1/2), paused {(pause - hitchGc.Pause).TotalMilliseconds:F0} ms"
-                        + $"{gpuStats()}.");
+                        + $"{gen0 - hitchGc.Gen0}/{gen1 - hitchGc.Gen1}/{gen2 - hitchGc.Gen2} (gen0/1/2), paused {(pause - hitchGc.Pause).TotalMilliseconds:F0} ms, "
+                        + $"uploaded {sentLast / 1024}+{sent / 1024} KiB{gpuStats()}.");
                 hitchGc = (gen0, gen1, gen2, pause);
+                (sentLast, sentBefore) = (sent, BgfxSupport.CopiedBytes);
                 // Every 300 frames, a hitch or not: where the GPU's time goes in a scene that only runs slow.
                 if (renderedFrames % 300 == 0)
                     Console.Error.WriteLine($"GPU sample at tick {simulationTicks}{gpuStats()}.");

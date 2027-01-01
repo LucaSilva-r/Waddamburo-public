@@ -96,9 +96,8 @@ public sealed class AudioClip
         var capacityFrames = decoder.Info.TotalFrames is ulong knownFrames
             ? Math.Min(knownFrames, maximumFrames)
             : Math.Min(maximumFrames, (ulong)(format.SampleRate * 4));
-        var samples = new List<float>(checked((int)Math.Min(
-            capacityFrames * (ulong)format.Channels,
-            int.MaxValue)));
+        var samples = new float[checked((int)Math.Min(capacityFrames * (ulong)format.Channels, int.MaxValue))];
+        var length = 0;
         var buffer = new float[4096 * format.Channels];
         ulong decodedFrames = 0;
         for (;;)
@@ -112,9 +111,12 @@ public sealed class AudioClip
                 throw new InvalidDataException(
                     $"Decoded audio exceeds the {maximumFrames}-frame one-shot limit.");
             }
-            samples.AddRange(buffer.AsSpan(0, sampleCount));
+            if (samples.Length - length < sampleCount)
+                Array.Resize(ref samples, Math.Max(samples.Length * 2, length + sampleCount));
+            buffer.AsSpan(0, sampleCount).CopyTo(samples.AsSpan(length));
+            length += sampleCount;
         }
-        if (samples.Count == 0)
+        if (length == 0)
             throw new InvalidDataException("The audio clip contains no decoded frames.");
         AudioLoopRegion? loopRegion = null;
         if (decoder.Info.LoopStartFrame is ulong loopStart &&
@@ -123,21 +125,43 @@ public sealed class AudioClip
         {
             loopRegion = new AudioLoopRegion(checked((int)loopStart), checked((int)loopEnd));
         }
-        return new AudioClip(format, [.. samples], loopRegion);
+        Array.Resize(ref samples, length); // (no copy when the file said its length)
+        return new AudioClip(format, samples, loopRegion);
     }
 
     internal ReadOnlySpan<float> Samples => _samples;
 
-    /// <summary>This clip after <paramref name="delay"/> of silence (a loop region moves with it).</summary>
-    public AudioClip WithLeadingSilence(TimeSpan delay)
+    /// <summary>
+    /// The clip as a sound bank plays it: <paramref name="cents"/> higher, panned to <paramref name="pan"/> degrees (-90
+    /// left, 0 centre, 90 right; constant power with the centre unchanged: the channels fold to mono, hard left plays it
+    /// +3 dB on the left only; stereo output only), after <paramref name="delay"/> of silence (a loop region moves with it)
+    /// and scaled by <paramref name="gain"/> (the mixer clamps the sum). In one copy: a start shapes hundreds of them.
+    /// </summary>
+    public AudioClip Shaped(int cents, float pan, TimeSpan delay, float gain)
     {
-        var frames = (int)Math.Round(delay.TotalSeconds * Format.SampleRate);
-        if (frames <= 0)
-            return this;
-        var samples = new float[_samples.Length + frames * Format.Channels];
-        _samples.CopyTo(samples, frames * Format.Channels);
-        return new AudioClip(Format, samples, LoopRegion is { } loop
-            ? new AudioLoopRegion(loop.StartFrame + frames, loop.EndFrame + frames) : null) { Pan = Pan };
+        var source = WithPitch(cents);
+        var panned = pan != 0 && Format.Channels == 2 && float.IsFinite(pan);
+        var silence = Math.Max(0, (int)Math.Round(delay.TotalSeconds * Format.SampleRate));
+        if (!panned && silence == 0 && gain == 1f)
+            return source;
+        var from = source._samples;
+        var samples = new float[from.Length + silence * Format.Channels];
+        var to = samples.AsSpan(silence * Format.Channels);
+        if (panned)
+        {
+            var angle = (Math.Clamp(pan, -90, 90) + 90) / 180 * MathF.PI / 2;
+            float left = MathF.Cos(angle) * MathF.Sqrt(2), right = MathF.Sin(angle) * MathF.Sqrt(2);
+            for (var index = 0; index < to.Length; index += 2)
+            {
+                var mono = (from[index] + from[index + 1]) / 2;
+                (to[index], to[index + 1]) = (mono * left * gain, mono * right * gain);
+            }
+        }
+        else
+            for (var index = 0; index < to.Length; index++)
+                to[index] = from[index] * gain;
+        return new AudioClip(Format, samples, source.LoopRegion is { } loop
+            ? new AudioLoopRegion(loop.StartFrame + silence, loop.EndFrame + silence) : null) { Pan = panned ? pan : source.Pan };
     }
 
     /// <summary>
@@ -157,17 +181,6 @@ public sealed class AudioClip
         return lead == 0 || lead == _samples.Length || LoopRegion is not null ? this : new AudioClip(Format, _samples.AsSpan(lead)) { Pan = Pan };
     }
 
-    /// <summary>The clip scaled by an amplitude factor (the mixer clamps the sum).</summary>
-    public AudioClip WithGain(float gain)
-    {
-        if (gain == 1f)
-            return this;
-        var samples = new float[_samples.Length];
-        for (var index = 0; index < samples.Length; index++)
-            samples[index] = _samples[index] * gain;
-        return new AudioClip(Format, samples, LoopRegion) { Pan = Pan };
-    }
-
     /// <summary>The clip with an explicit loop region (used when a cached transcoded file drops container loop markers).</summary>
     public AudioClip WithLoopRegion(AudioLoopRegion? loopRegion)
     {
@@ -178,26 +191,7 @@ public sealed class AudioClip
         return new AudioClip(Format, _samples, loopRegion) { Pan = Pan };
     }
 
-    /// <summary>
-    /// The clip panned to <paramref name="degrees"/> (-90 left, 0 centre, 90 right), constant power with the centre
-    /// unchanged: the channels fold to mono, hard left plays it +3 dB on the left only. Stereo output only.
-    /// </summary>
-    public AudioClip WithPan(float degrees)
-    {
-        if (degrees == 0 || Format.Channels != 2 || !float.IsFinite(degrees))
-            return this;
-        var angle = (Math.Clamp(degrees, -90, 90) + 90) / 180 * MathF.PI / 2;
-        float left = MathF.Cos(angle) * MathF.Sqrt(2), right = MathF.Sin(angle) * MathF.Sqrt(2);
-        var samples = new float[_samples.Length];
-        for (var index = 0; index < samples.Length; index += 2)
-        {
-            var mono = (_samples[index] + _samples[index + 1]) / 2;
-            (samples[index], samples[index + 1]) = (mono * left, mono * right);
-        }
-        return new AudioClip(Format, samples, LoopRegion) { Pan = degrees };
-    }
-
-    /// <summary>The pan <see cref="WithPan"/> applied, in degrees (0: centred or never panned).</summary>
+    /// <summary>The pan <see cref="Shaped"/> applied, in degrees (0: centred or never panned).</summary>
     public float Pan { get; private init; }
 
     /// <summary>

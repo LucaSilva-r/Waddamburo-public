@@ -38,8 +38,12 @@ namespace Waddamburo.Platform.Sdl.Rendering
             | ((uint)(Math.Clamp(color.Blue, 0, 1) * 255 + 0.5f) << 8)
             | (uint)(Math.Clamp(color.Alpha, 0, 1) * 255 + 0.5f);
 
+        /// <summary>Bytes handed to the render thread so far (textures, meshes, shaders): what it uploads costs its frame.</summary>
+        public static long CopiedBytes { get; private set; }
+
         public static bgfx.Memory* Copy(ReadOnlySpan<byte> bytes)
         {
+            CopiedBytes += bytes.Length;
             fixed (byte* data = bytes)
                 return bgfx.copy(data, checked((uint)bytes.Length));
         }

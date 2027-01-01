@@ -293,7 +293,7 @@ internal sealed class SoundBank : ISoundPlayer
             clip = clip.WithoutLead(TimeSpan.FromMilliseconds(20));
         if (source.Settings?.Invoke() is not { } settings)
             return clip;
-        return clip.WithPitch(settings.PitchCents).WithPan(settings.PanDegrees).WithLeadingSilence(settings.Delay).WithGain(settings.Gain);
+        return clip.Shaped(settings.PitchCents, settings.PanDegrees, settings.Delay, settings.Gain);
     }
 
     private void reportUnavailable(SoundSource source, Exception exception) => reportUnavailable(source.Key, source.Label, exception);

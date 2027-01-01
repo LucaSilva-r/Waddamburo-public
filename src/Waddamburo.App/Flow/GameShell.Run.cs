@@ -199,6 +199,16 @@ internal sealed partial class GameShell
             if (DiagnosticSwitches.NoticeOpen)
                 _notices?.Toggle();
             _indicatorTextures = SceneTextures.Upload(Application, _indicators.Scene);
+            // (a scripted run starts at once: nobody sees its first screens stutter)
+            if (_boot is { } boot && Interactive && !Scenes.OnLane)
+            {
+                boot.Begin("SCREENS");
+                _presenter.WarmAtBoot(percent =>
+                {
+                    boot.Progress(percent);
+                    boot.Draw();
+                });
+            }
             // Everything is up: the check screen goes, the first scene takes the window (black until its scripts, and the
             // menus', have run: they hide what the movies start with).
             _presenter.Hold(Tick, black: true, blackLoadingFrame);

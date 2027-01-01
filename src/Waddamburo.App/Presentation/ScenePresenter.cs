@@ -178,6 +178,28 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     public bool WarmReady => _protected.All(key => _kept.ContainsKey(key) || _shown.Contains(key) || _skipped.Contains(key)
         || _prefetching.Contains(key)); // the switch's own prefetch loads those (PrefetchReady)
 
+    /// <summary>
+    /// The boot's part: every screen ahead loads behind the check screen (<paramref name="draw"/>, given the percentage),
+    /// where neither its uploads nor its garbage can be seen, and the garbage goes at the end. Loaded under the attract
+    /// instead, whoever started at once had the entry and the mode select stutter.
+    /// </summary>
+    public void WarmAtBoot(Action<int> draw)
+    {
+        // ponytail: a slow disk does not hold the start for longer; the rest loads under the first screens, as before.
+        var end = Environment.TickCount64 + 10_000;
+        while (!_warmDone && Environment.TickCount64 < end)
+        {
+            for (var frame = Environment.TickCount64 + 30; !_warmDone && Environment.TickCount64 < frame;)
+            {
+                UploadAhead(still: true, warm: true);
+                if (_warming is { Content.IsCompleted: false })
+                    Thread.Sleep(1);
+            }
+            draw(_wanted.Length == 0 ? 100 : 100 * _wanted.Count(wanted => _kept.ContainsKey(wanted.Key) || _shown.Contains(wanted.Key)) / _wanted.Length);
+        }
+        SceneSwitcher.Collect();
+    }
+
     private void Warm(Func<bool> full)
     {
         if (_warmUpload is { } upload)
@@ -237,6 +259,8 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
         if (!_warmDone)
             Console.WriteLine($"Screens ahead loaded: {_wanted.Count(wanted => _kept.ContainsKey(wanted.Key) || _shown.Contains(wanted.Key))} of "
                 + $"{_wanted.Length} movies ({_skipped.Count} skipped); textures {application.TextureUsage}; " + heap());
+        if (!_warmDone && MachMemory.Describe() is { } memory)
+            Console.WriteLine(memory);
         _warmDone = true;
     }
 

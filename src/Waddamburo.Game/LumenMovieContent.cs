@@ -109,7 +109,7 @@ public sealed class LumenMovieContent
             var nutexbLength = new FileInfo(nutexbPath).Length;
             if (nutexbLength > parserLimits.MaxFileBytes)
                 throw new FormatLimitException(nameof(ParserLimits.MaxFileBytes), nutexbLength, parserLimits.MaxFileBytes, 0);
-            var nutexb = NutexbFile.Parse(File.ReadAllBytes(nutexbPath), parserLimits);
+            var nutexb = NutexbFile.Parse(MappedBytes.Read(nutexbPath), parserLimits);
             foreach (var layer in nutexb.Layers)
             {
                 textures.Add(new LumenTextureContent(layer.Index, layer.Width, layer.Height, [])
@@ -838,6 +838,27 @@ public sealed record LumenTextureContent(
 
     /// <summary>The same for ASTC blocks (<see cref="Astc"/>).</summary>
     public static Func<ReadOnlyMemory<byte>, int, int, byte[]>? AstcDecoder { get; set; }
+
+    /// <summary>A piece's RGBA pixels (a new array): of blocks only those it touches are decoded, not the whole sheet.</summary>
+    public byte[] Piece(int left, int top, int width, int height)
+    {
+        var (sheet, stride) = (this, Width);
+        int x = left, y = top;
+        if (Rgba8.IsDefaultOrEmpty && !Bc7.IsEmpty)
+        {
+            int column = left / 4, row = top / 4, columns = (left + width + 3) / 4 - column, rows = (top + height + 3) / 4 - row;
+            var blocks = new byte[columns * rows * 16];
+            for (var line = 0; line < rows; line++)
+                Bc7.Span.Slice(((row + line) * (Width / 4) + column) * 16, columns * 16).CopyTo(blocks.AsSpan(line * columns * 16));
+            sheet = this with { Width = columns * 4, Height = rows * 4, Bc7 = blocks };
+            (x, y, stride) = (left - column * 4, top - row * 4, columns * 4);
+        }
+        var pixels = sheet.Pixels();
+        var piece = new byte[width * height * 4];
+        for (var line = 0; line < height; line++)
+            pixels.AsSpan(((y + line) * stride + x) * 4, width * 4).CopyTo(piece.AsSpan(line * width * 4));
+        return piece;
+    }
 
     /// <summary>
     /// The texture's RGBA pixels: <see cref="Rgba8"/> itself, or decoded (a new array) from <see cref="Blocks"/> or

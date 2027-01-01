@@ -20,10 +20,6 @@ internal static class BankTones
         // A loop starts late once: only the sound itself comes round again, not the silence before it.
         if (tone.Loop && tone.Delay > TimeSpan.Zero && clip.LoopRegion is null)
             clip = clip.WithLoopRegion(new AudioLoopRegion(0, clip.FrameCount));
-        return clip
-            .WithPitch((int)MathF.Round(tone.PitchCents))
-            .WithPan(tone.PanDegrees)
-            .WithLeadingSilence(tone.Delay)
-            .WithGain(tone.Gain);
+        return clip.Shaped((int)MathF.Round(tone.PitchCents), tone.PanDegrees, tone.Delay, tone.Gain);
     }
 }
