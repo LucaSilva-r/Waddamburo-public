@@ -759,7 +759,7 @@ internal sealed partial class GameShell : IDisposable
             {
                 // A toast too: the boot's NG flashes by, and the library's other songs still list as if nothing were wrong.
                 foreach (var (folder, why) in problems)
-                    Sync.Notices.AddLocal(Strings.T("library.left_out", Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), why), NoticeSeverity.Critical);
+                    Sync.Notices.AddLocal(Strings.T(why == Strings.T("library.no_keys") || why == Strings.T("library.no_chart_key") ? "library.left_out_key" : "library.left_out", Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), why), NoticeSeverity.Critical);
                 _boot.Warn(problems.Count == 1 ? "1 library left out" : $"{problems.Count} libraries left out",
                     problems.Select(static problem => $"{problem.Folder}: {problem.Why}"));
             }

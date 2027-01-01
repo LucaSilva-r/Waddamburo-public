@@ -92,7 +92,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     public static string? NijiiroProblemText(NijiiroCatalogProvider installation) =>
         !installation.Exists ? T("library.no_nijiiro")
         : installation.Problem is { } problem ? installation.KeysMissing ? T("library.no_keys") : problem
-        : installation.ChartsLocked() ? T("library.no_keys") : null;
+        : installation.ChartsLocked() ? T("library.no_chart_key") : null;
 
     private string[] _choices = [];
 

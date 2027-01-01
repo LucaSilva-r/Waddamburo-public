@@ -18,7 +18,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
     private const float PanelWidth = 420, CardWidth = 388, Gap = 10, Margin = 16;
     private const float ToastTop = 12;
     private const int MaxToasts = 3, MaxLines = 6, FontSize = 20, LineHeight = 24;
-    private static readonly TimeSpan ToastTime = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan ToastTime = TimeSpan.FromSeconds(6), UrgentTime = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(400);
 
     private readonly OverlayPainter _painter;
@@ -46,7 +46,10 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
 
     public bool Open { get; private set; }
 
-    /// <summary>Toasts and job cards show (the Notifications setting); off, new notices only go to the inbox.</summary>
+    /// <summary>
+    /// Toasts and job cards show (the Notifications setting); off, new notices only go to the inbox, but the
+    /// <see cref="Urgent"/> ones.
+    /// </summary>
     public bool Toasts { get; set; } = true;
 
     bool IInputOverlay.IsOpen => Open;
@@ -229,38 +232,30 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
         }
         lock (_toasts)
         {
-            if (!Toasts)
-            {
-                _toasts.Clear();
-                while (_arrived.TryDequeue(out _))
-                {
-                }
-                movie?.Show(false, T("notices.title"), "", T("notices.empty"), [], [], [], -1, "");
-                _idle = true;
-                return quads;
-            }
-            _toasts.RemoveAll(toast => now - toast.Since > ToastTime);
+            var running = Toasts ? onScreen : [];
+            _toasts.RemoveAll(toast => now - toast.Since > TimeOf(toast.Notice) || !Toasts && !Urgent(toast.Notice));
             while (_toasts.Count < MaxToasts && _arrived.TryDequeue(out var notice))
-                _toasts.Add((notice, now));
+                if (Toasts || Urgent(notice))
+                    _toasts.Add((notice, now));
             if (movie is { } toasts)
             {
                 toasts.Show(false, T("notices.title"), "", T("notices.empty"), [],
-                    [.. _toasts.Select(toast => card(toast.Notice) with { Shown = shownFor(now - toast.Since) })],
-                    [.. onScreen.Select(task)], -1, "");
+                    [.. _toasts.Select(toast => card(toast.Notice) with { Shown = shownFor(now - toast.Since, TimeOf(toast.Notice)) })],
+                    [.. running.Select(task)], -1, "");
                 report(_toasts.Select(static toast => toast.Notice));
-                _idle = _toasts.Count == 0 && !onScreen.Any();
+                _idle = _toasts.Count == 0 && !running.Any();
                 return [];
             }
             var y = ToastTop;
             // Running jobs stay up as small cards above the toasts (a sync's progress, an upload).
-            foreach (var job in onScreen)
+            foreach (var job in running)
             {
                 quads.Add(_painter.Rect(Stage - Margin - CardWidth, y, CardWidth, 44, new RenderColor(0.07f, 0.07f, 0.09f, 0.9f)));
                 y = jobBar(quads, job, Stage - Margin - CardWidth + 10, y + 4, CardWidth - 20) + Gap;
             }
             foreach (var (notice, since) in _toasts)
             {
-                var alpha = shownFor(now - since);
+                var alpha = shownFor(now - since, TimeOf(notice));
                 // Slides in from the right edge.
                 var height = card(quads, notice, Stage - Margin - CardWidth + (1 - alpha) * 40, y, alpha);
                 y += height + Gap;
@@ -275,7 +270,13 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
     private bool _idle;
 
     // How far a toast up for `left` is shown: fading in, then out at the end.
-    private static float shownFor(TimeSpan left) => (float)Math.Clamp(Math.Min(left / Fade, (ToastTime - left) / Fade), 0, 1);
+    private static float shownFor(TimeSpan left, TimeSpan time) => (float)Math.Clamp(Math.Min(left / Fade, (time - left) / Fade), 0, 1);
+
+    /// <summary>Something of this game's own does not work until the player does something: it shows with the notifications
+    /// off too, and for longer (songs that only threw the player back were reported as a bug).</summary>
+    internal static bool Urgent(Notice notice) => notice is { Source: NoticeSource.Local, Severity: NoticeSeverity.Critical };
+
+    internal static TimeSpan TimeOf(Notice notice) => Urgent(notice) ? UrgentTime : ToastTime;
 
     private NoticeMovie.Card card(Notice notice) => new(notice.Message, from(notice), notice.Severity.ToString().ToLowerInvariant());
 

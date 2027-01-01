@@ -263,7 +263,7 @@ internal sealed partial class SongSelectFlow
             or NotSupportedException or IOException or OverflowException or ArgumentException)
         {
             Console.Error.WriteLine($"Cannot play selected chart: {exception.Message}");
-            Shell.Sync.Notices.AddLocal(Strings.T("song_select.chart_failed", exception.Message), Waddamburo.Services.Online.NoticeSeverity.Warning);
+            Shell.Sync.Notices.AddLocal(Strings.T("song_select.chart_failed", exception.Message), Waddamburo.Services.Online.NoticeSeverity.Critical);
             AbandonCover();
             Shell.Scenes.Show(FlowScenes.SongSelect);
             return;
