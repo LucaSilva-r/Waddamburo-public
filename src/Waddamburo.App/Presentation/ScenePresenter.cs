@@ -152,7 +152,9 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     private HashSet<(string ArchiveId, string MovieId)> _protected = [], _skipped = [];
     private int _depthLimit = int.MaxValue;
     private bool _warmDone;
-    private (Wanted Movie, Task<LumenMovieContent> Content)? _warming;
+    // Being decoded, in order: one at a time under a screen; several behind the boot's, which has the processor to itself.
+    private readonly Queue<(Wanted Movie, Task<LumenMovieContent> Content)> _warming = [];
+    private int _decodes = 1;
     private (Wanted Movie, LumenMovieContent Content, RenderTextureId[] Uploaded, int Next)? _warmUpload;
 
     /// <summary>The active screen's reachable screens with their depth (1: one switch away), the likeliest first.</summary>
@@ -181,22 +183,27 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     /// <summary>
     /// The boot's part: every screen ahead loads behind the check screen (<paramref name="draw"/>, given the percentage),
     /// where neither its uploads nor its garbage can be seen, and the garbage goes at the end. Loaded under the attract
-    /// instead, whoever started at once had the entry and the mode select stutter.
+    /// instead, whoever started at once had the entry and the mode select stutter. <paramref name="own"/>: a step of what
+    /// the scene's flow loads itself, true once done.
     /// </summary>
-    public void WarmAtBoot(Action<int> draw)
+    public void WarmAtBoot(Func<bool> own, Action<int> draw)
     {
         // ponytail: a slow disk does not hold the start for longer; the rest loads under the first screens, as before.
         var end = Environment.TickCount64 + 10_000;
-        while (!_warmDone && Environment.TickCount64 < end)
+        _decodes = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        var ownDone = false;
+        while (!(_warmDone && ownDone) && Environment.TickCount64 < end)
         {
-            for (var frame = Environment.TickCount64 + 30; !_warmDone && Environment.TickCount64 < frame;)
+            for (var frame = Environment.TickCount64 + 30; !(_warmDone && ownDone) && Environment.TickCount64 < frame;)
             {
                 UploadAhead(still: true, warm: true);
-                if (_warming is { Content.IsCompleted: false })
+                ownDone = own();
+                if (_warmUpload is null && _warming.TryPeek(out var next) && !next.Content.IsCompleted)
                     Thread.Sleep(1);
             }
             draw(_wanted.Length == 0 ? 100 : 100 * _wanted.Count(wanted => _kept.ContainsKey(wanted.Key) || _shown.Contains(wanted.Key)) / _wanted.Length);
         }
+        _decodes = 1;
         SceneSwitcher.Collect();
     }
 
@@ -219,11 +226,9 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
             _kept[upload.Movie.Key] = new(upload.Content, upload.Uploaded, upload.Movie.Scene, ++_use);
             _warmUpload = null;
         }
-        if (_warming is { } warming)
+        if (_warming.TryPeek(out var warming) && warming.Content.IsCompleted)
         {
-            if (!warming.Content.IsCompleted)
-                return;
-            _warming = null;
+            _warming.Dequeue();
             var movie = warming.Movie;
             if (!warming.Content.IsCompletedSuccessfully)
             {
@@ -249,12 +254,16 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
         if (Prefetched is not null && !PrefetchReady)
             return;
         foreach (var wanted in _wanted)
-            if (wanted.Depth < _depthLimit && !_kept.ContainsKey(wanted.Key) && !_shown.Contains(wanted.Key)
-                && !_skipped.Contains(wanted.Key) && !_prefetching.Contains(wanted.Key))
-            {
-                _warming = (wanted, movies.Decode(wanted.Key.ArchiveId, wanted.Key.MovieId));
+        {
+            if (_warming.Count >= _decodes)
                 return;
-            }
+            if (wanted.Depth < _depthLimit && !_kept.ContainsKey(wanted.Key) && !_shown.Contains(wanted.Key)
+                && !_skipped.Contains(wanted.Key) && !_prefetching.Contains(wanted.Key)
+                && !_warming.Any(decoding => decoding.Movie.Key == wanted.Key))
+                _warming.Enqueue((wanted, movies.Decode(wanted.Key.ArchiveId, wanted.Key.MovieId)));
+        }
+        if (_warming.Count > 0)
+            return;
         movies.ForgetDecodeArchive();
         if (!_warmDone)
             Console.WriteLine($"Screens ahead loaded: {_wanted.Count(wanted => _kept.ContainsKey(wanted.Key) || _shown.Contains(wanted.Key))} of "
@@ -277,7 +286,7 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
         if (_warmUpload is { } upload)
             SceneTextures.Release(application, upload.Uploaded.Take(upload.Next));
         _warmUpload = null;
-        _warming = null;
+        _warming.Clear();
     }
 
     /// <summary>
@@ -449,7 +458,7 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     {
         // Finish the outstanding texture decode before the renderer and its dependencies shut down.
         // A failed speculative load has no scene left to report it to.
-        if (_warming is { } warming)
+        foreach (var warming in _warming)
             ((Task)warming.Content).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing).GetAwaiter().GetResult();
         SceneTextures.Release(application, _textures.Concat(_heldTextures).Concat(_kept.Values.SelectMany(static kept => kept.Textures)));
         releaseUploadedAhead();

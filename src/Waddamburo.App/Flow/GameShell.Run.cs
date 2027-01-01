@@ -203,7 +203,7 @@ internal sealed partial class GameShell
             if (_boot is { } boot && Interactive && !Scenes.OnLane)
             {
                 boot.Begin("SCREENS");
-                _presenter.WarmAtBoot(percent =>
+                _presenter.WarmAtBoot(flowOf(Active.Id).LoadAhead, percent =>
                 {
                     boot.Progress(percent);
                     boot.Draw();

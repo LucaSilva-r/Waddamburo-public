@@ -35,12 +35,21 @@ internal sealed unsafe class MappedBytes : MemoryManager<byte>
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1);
             using var map = MemoryMappedFile.CreateFromFile(file, null, 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: true);
             var length = checked((int)file.Length);
-            return new MappedBytes(map.CreateViewAccessor(0, length, MemoryMappedFileAccess.Read), length).Memory;
+            var bytes = new MappedBytes(map.CreateViewAccessor(0, length, MemoryMappedFileAccess.Read), length);
+            bytes.readAll();
+            return bytes.Memory;
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or IOException and not FileNotFoundException)
         {
             return File.ReadAllBytes(path);
         }
+    }
+
+    // Every page once, here on the loading thread: else the first read from the disk is the upload's, on the one that draws.
+    private void readAll()
+    {
+        for (var at = 0; at < _length; at += 4096)
+            _ = Volatile.Read(ref _start[at]);
     }
 
     public override Span<byte> GetSpan() => new(_start, _length);

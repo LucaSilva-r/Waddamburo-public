@@ -82,6 +82,9 @@ internal abstract class FlowScene(GameShell shell)
     /// <summary>Something heavy opens on a worker: the background uploads wait.</summary>
     public virtual bool Preparing => false;
 
+    /// <summary>One step of what the flow itself loads ahead; true once there is no more. The boot takes them in a row.</summary>
+    public virtual bool LoadAhead() => true;
+
     /// <summary>The texture table <see cref="CreateSnapshot"/>'s quads index: the loaded scene's, unless the flow draws its own movies.</summary>
     public virtual RenderTextureId[] Textures(RenderTextureId[] scene) => scene;
 
