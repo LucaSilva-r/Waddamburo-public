@@ -104,6 +104,20 @@ public sealed class GameGlyphsTests : IDisposable
     }
 
     [NativeTextureFact]
+    public void LettersTheGameLacksAreSpelledOut()
+    {
+        sheet("en_30", "ABc14.!-", 8);
+        sheet("jp_30", "ABあ～！", 8);
+        GameGlyphs.Use(_folder, english: true);
+        byte[]? draw(string text) => GameGlyphs.Current!.Render("30", text, White, 16, 0, 1, 128, 32)?.Pixels;
+        Assert.Equal(draw("c14.!!"), draw("c\u2495\u203C"));
+        Assert.Equal(draw("あ\uFF5E"), draw("あ\u301C"));
+        Assert.NotNull(draw("あ！")); // a sheet that has it as written comes first
+        Assert.Null(draw("A\u2604")); // and what stands for nothing else is still our font's
+        Assert.Null(draw("A\U0001F420"));
+    }
+
+    [NativeTextureFact]
     public void OurOwnFieldsAreCentredShrunkAndBrokenIntoLines()
     {
         sheet("jp_30", "Hあ ", 16);

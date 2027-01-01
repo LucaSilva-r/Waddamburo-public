@@ -141,7 +141,7 @@ internal sealed class GameGlyphs
     /// </summary>
     private Laid? lay(string name, string text, TextStyle style, float boxWidth, float boxHeight)
     {
-        if (pick(name, text) is not { } font)
+        if (pick(name, ref text) is not { } font)
             return null;
         style = style with { Size = style.Size * font.Broad };
         var margin = Room(style);
@@ -207,7 +207,7 @@ internal sealed class GameGlyphs
         uint width, uint height, byte[]? buffer = null)
     {
         var own = float.IsNaN(moved) ? lay(name, text, style, width / (float)scale, height / (float)scale) : null;
-        if ((own?.Font ?? pick(name, text)) is not { } font)
+        if ((own?.Font ?? pick(name, ref text)) is not { } font)
             return null;
         var lines = own?.Lines ?? text.Split('\n');
         var unit = style.Size / font.Point;
@@ -283,13 +283,31 @@ internal sealed class GameGlyphs
         return sum;
     }
 
-    private Font? pick(string name, string text)
+    // The first sheet with all the letters: as written, else with those it lacks spelled out (which the text then is).
+    private Font? pick(string name, ref string text)
     {
         foreach (var language in _languages)
-            if (load(language, name) is { } font && text.All(letter => letter == '\n' || font.Glyphs.ContainsKey(letter)))
+            if (load(language, name) is { } font && has(font, text))
                 return font;
+        foreach (var language in _languages)
+            if (load(language, name) is { } font
+                && string.Concat(text.Select(letter => has(font, letter.ToString()) ? letter.ToString() : spelled(letter))) is var plain && has(font, plain))
+            {
+                text = plain;
+                return font;
+            }
         return null;
     }
+
+    private static bool has(Font font, string text) => text.All(letter => letter == '\n' || font.Glyphs.ContainsKey(letter));
+
+    // Custom songs' titles have letters no sheet has for what are others: "!!" or "14." in one, a wave dash for the full-width tilde.
+    private static string spelled(char letter) => letter switch
+    {
+        '\u301C' => "\uFF5E",
+        '\u2212' => "-",
+        _ => char.IsSurrogate(letter) ? letter.ToString() : letter.ToString().Normalize(System.Text.NormalizationForm.FormKC),
+    };
 
     private Font? load(string language, string name)
     {
