@@ -8,6 +8,8 @@ using Microsoft.Data.Sqlite;
 namespace Waddamburo.Catalog;
 
 /// <summary>Disposable, local metadata acceleration. Source files remain authoritative.</summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "Its token source has no timer and no wait handle: nothing to dispose, and a late check may still ask for the token.")]
 public sealed class CatalogMetadataCache(string databasePath)
 {
     /// <summary>Walk the installations now instead of trusting their last inventory (files were just written into them,
