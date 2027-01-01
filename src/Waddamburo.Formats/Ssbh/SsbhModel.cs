@@ -42,13 +42,14 @@ public sealed class SsbhModel
     }
 }
 
-/// <summary>One material of a .numatb: its shader name and texture paths (string parameters).</summary>
-public sealed record SsbhMaterial(string Label, string Shader, ImmutableArray<string> Textures);
+/// <summary>One material of a .numatb: its shader name, its texture paths (string parameters) and whether it draws back faces too.</summary>
+public sealed record SsbhMaterial(string Label, string Shader, ImmutableArray<string> Textures, bool DoubleSided = false);
 
-/// <summary>A .numatb material list (MATL 1.5/1.6). Only string parameters are read.</summary>
+/// <summary>A .numatb material list (MATL 1.5/1.6). Only string parameters and the culling are read.</summary>
 public static class SsbhMaterials
 {
     private const ulong StringParameter = 11;
+    private const ulong RasterizerState = 18; // Nijiiro's: one u32, 0 back faces culled, 2 none
 
     public static ImmutableArray<SsbhMaterial> Parse(ReadOnlyMemory<byte> bytes)
     {
@@ -68,13 +69,16 @@ public static class SsbhMaterials
             var entry = start + 32 * index;
             var (attributes, attributeCount) = data.Array(entry + 8, 24);
             var textures = ImmutableArray.CreateBuilder<string>();
+            var doubleSided = false;
             for (var a = 0; a < attributeCount; a++)
             {
                 var attribute = attributes + 24 * a;
                 if (data.U64(attribute + 16) == StringParameter && data.Pointer(attribute + 8) is { } value)
                     textures.Add(data.String(value) ?? "");
+                else if (data.U64(attribute + 16) == RasterizerState && data.Pointer(attribute + 8) is { } state)
+                    doubleSided = data.U32(state) == 2;
             }
-            materials.Add(new SsbhMaterial(data.String(entry) ?? "", data.String(entry + 24) ?? "", textures.ToImmutable()));
+            materials.Add(new SsbhMaterial(data.String(entry) ?? "", data.String(entry + 24) ?? "", textures.ToImmutable(), doubleSided));
         }
         return materials.MoveToImmutable();
     }

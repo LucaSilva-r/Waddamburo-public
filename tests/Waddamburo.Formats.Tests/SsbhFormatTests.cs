@@ -134,4 +134,29 @@ public sealed class SsbhFormatTests
                 BinaryPrimitives.WriteSingleLittleEndian(file.AsSpan(matrices + 64 * m + 20 * d), 1);
         return file;
     }
+
+    [Theory]
+    [InlineData(0, false), InlineData(2, true)]
+    public void AMaterialSaysWhetherItsBackFacesAreDrawn(int culling, bool doubleSided)
+    {
+        // One material (0x28) with one attribute (0x48), its raster state (0x60), its label and shader (0x68).
+        var bytes = new byte[0x70];
+        void u64(int at, ulong value) => System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(at), value);
+        void pointer(int at, int target) => u64(at, (ulong)(target - at));
+        "HBSS"u8.CopyTo(bytes);
+        "LTAM"u8.CopyTo(bytes.AsSpan(0x10));
+        (bytes[0x14], bytes[0x16]) = (1, 6);
+        pointer(0x18, 0x28);
+        u64(0x20, 1);
+        pointer(0x28, 0x68);
+        pointer(0x30, 0x48);
+        u64(0x38, 1);
+        pointer(0x40, 0x68);
+        pointer(0x50, 0x60);
+        u64(0x58, 18);
+        bytes[0x60] = (byte)culling;
+        bytes[0x68] = (byte)'a';
+        var material = Assert.Single(SsbhMaterials.Parse(bytes));
+        Assert.Equal(("a", doubleSided), (material.Label, material.DoubleSided));
+    }
 }

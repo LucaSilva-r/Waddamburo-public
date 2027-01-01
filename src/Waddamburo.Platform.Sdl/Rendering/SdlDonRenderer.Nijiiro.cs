@@ -233,6 +233,7 @@ public sealed unsafe partial class SdlDonRenderer
         // Material label -> texture path (the __maya__ list) and Taiko shader (the __nust__ list).
         var textures = new Dictionary<string, string>(StringComparer.Ordinal);
         var shaders = new Dictionary<string, string>(StringComparer.Ordinal);
+        var doubleSided = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in model.Materials)
         {
             var materialsPath = Path.Combine(folder, file);
@@ -240,6 +241,8 @@ public sealed unsafe partial class SdlDonRenderer
             {
                 if (material.Shader.StartsWith("taikoEffect", StringComparison.Ordinal))
                     shaders[material.Label] = material.Shader;
+                if (material.DoubleSided)
+                    doubleSided.Add(material.Label);
                 if (material.Textures.FirstOrDefault(static texture => texture.Contains('/')) is { } texture)
                     textures[material.Label] = Path.Combine(Path.GetDirectoryName(materialsPath)!, texture + ".nutexb");
             }
@@ -286,10 +289,10 @@ public sealed unsafe partial class SdlDonRenderer
             // The face disc is a blended decal over the drum, and a costume's glass (AI-Don's visor) blends over what is
             // behind it: the material's label carries its blend (_A_AB_) and no alpha test (AT_ZERO).
             // ponytail: blended cut-outs (AT_ONE: hair, prints) stay opaque, with their depth and black lines.
-            // Back faces culled (0x405, GL_BACK): the materials' RasterizerState0 says Back. ponytail: hard-coded, not read from the numatb.
+            // Back faces culled (0x405, GL_BACK) unless the material says none: some parts have half their triangles the other way round.
             var blended = kind == FaceKind || label.Contains("_A_AB_", StringComparison.Ordinal)
                 && label.Contains("AT_ZERO", StringComparison.Ordinal);
-            var material = new NudMaterial(kind, (ushort)(blended ? 1 : 0), 0, 0, 0, 0x405, texture is not null ? [0u] : []);
+            var material = new NudMaterial(kind, (ushort)(blended ? 1 : 0), 0, 0, 0, (ushort)(doubleSided.Contains(label) ? 0 : 0x405), texture is not null ? [0u] : []);
             // Nijiiro's black lines (DonBlackLinePass, as captured): the mesh again as an inverted hull, front faces
             // culled (0x404), pushed out along the screen normal by the vertex colour's green, drawn black.
             meshes.Add(new(vertices, indices, kind == FaceKind ? [material] : [material, new NudMaterial(3, 0, 0, 0, 0, 0x404, material.TextureIds)],

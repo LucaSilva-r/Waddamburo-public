@@ -16,7 +16,7 @@ public sealed unsafe partial class SdlDonRenderer
     private const int PortraitSlot = PreviewSlot + 1;
     private const float PortraitUnits = 128; // about a card's picture; drawn at twice its pixels, the shrinking smooths it
     private const int PortraitsKept = 48; // three pages of cards (100 MB at 4K): the longest unseen goes first
-    private const int PortraitVersion = 1; // a change of how they are drawn: the kept ones are drawn again
+    private const int PortraitVersion = 2; // a change of how they are drawn: the kept ones are drawn again
 
     private readonly Dictionary<(int Type, int Id), Portrait> _portraits = [];
     private readonly LinkedList<(int Type, int Id)> _portraitsSeen = [];
