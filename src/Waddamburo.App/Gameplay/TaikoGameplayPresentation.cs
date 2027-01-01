@@ -191,9 +191,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         if (charts.Count == 1)
         {
             _shared = [];
-            _lanes = [new Lane(gameplaySkin, charts[0], layers, courses[0], side, lane: 0, players: 1, null,
+            _lanes = [new Lane(gameplaySkin, charts[0], layers, courses[0], side, lane: 0, players: 1, Rules, null,
                 playHitSound, playEventSound, review: reviews?[0], options: Options.ElementAtOrDefault(0), relay: Relay, dan: Dan, danArt: DanChallengeArt, endBanner: EndBanner,
-                helpingHand: HelpingHand, rules: Rules)];
+                helpingHand: HelpingHand)];
             return;
         }
         // The kusudama and song title belong to the first lane's layers; both lanes use the kusudama. Online only this
@@ -219,7 +219,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         _lanes = [.. Enumerable.Range(0, 2).Select(lane => new Lane(gameplaySkin, charts[lane],
             layers.Where(entry => entry.Definition.HostId == (lane == 1
                 ? GameplaySceneComposition.PlayerTwoHostId : GameplaySceneComposition.StaticHostId)).ToArray(),
-            courses[lane], lane, lane, players: 2, kusudama,
+            courses[lane], lane, lane, players: 2, Rules, kusudama,
             // The other player's drum isn't heard: only this player's own drum sounds under their hands (AI-don's
             // neither, user-asked).
             lane == RemoteLaneIndex && RemoteLane is not null || lane == 1 && aiStage is not null ? null : playHitSound,
@@ -805,12 +805,12 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         /// </summary>
         public Lane(IGameplaySkin gameplaySkin, PlayableChart chart,
             IReadOnlyList<(SceneLayerDefinition Definition, LumenSceneLayer Layer, LumenMovieContent Content)> sceneLayers,
-            TaikoCourse course, int side, int lane, int players, TaikoSharedKusudama? kusudama,
+            TaikoCourse course, int side, int lane, int players, ScoreRules rules, TaikoSharedKusudama? kusudama,
             Action<int?, TaikoInputAction>? playHitSound,
             Action<int?, GameplaySoundEvent, int>? playEventSound, WaiwaiVoltage? stage = null, ReviewTimeline? review = null,
             TaikoPlayOptions options = default, bool endBanner = true, Waddamburo.Game.Dan.DanCourse? dan = null, LumenNativeSurfaceKey? danArt = null,
             RemoteLaneFeed? remote = null, HitRelay? relay = null, LumenSceneLayer? donStage = null, bool ghostBattle = false,
-            bool helpingHand = false, ScoreRules rules = ScoreRules.Waddamburo)
+            bool helpingHand = false)
         {
             _helpingHand = helpingHand;
             _relay = relay;

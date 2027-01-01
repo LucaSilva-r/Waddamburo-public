@@ -291,8 +291,8 @@ internal sealed partial class GameShell : IDisposable
         : TaikoGuest.Profiles[side] is { } profile ? scores.Crowns(profile.Baid)
         : Arcade.Home ? scores.Crowns(ScoreProfile.LocalGuestBaid) : null;
 
-    /// <summary>Whose score the player sees: with arcade_score the game on screen's own, else ours. What is ranked is always ours.</summary>
-    public ScoreRules Rules => !Arcade.ArcadeScore ? ScoreRules.Waddamburo : Frontend.NoteScores ? ScoreRules.Nijiiro : ScoreRules.Green;
+    /// <summary>Whose score the player sees: with arcade_score the game on screen's own, else ours (an online match always). What is ranked is always ours.</summary>
+    public ScoreRules Rules => !Arcade.ArcadeScore || Match?.InSong == true ? ScoreRules.Waddamburo : Frontend.NoteScores ? ScoreRules.Nijiiro : ScoreRules.Green;
 
     /// <summary>A drum's player's best score (by <see cref="Rules"/>; 0: none kept) and crown on a chart (null: a guest, no scores, or never played).</summary>
     public (long Score, TaikoCrown Crown)? Best(int side, string chartKey) => Sync.Scores is not { } scores ? null

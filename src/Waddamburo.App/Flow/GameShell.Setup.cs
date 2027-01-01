@@ -84,8 +84,8 @@ internal sealed partial class GameShell
 
     /// <summary>The last song's plays for its results (an online partner's beside this player's; a diagnostic start's).</summary>
     // With arcade_score they carry the game's own score, as the song showed it.
-    public IReadOnlyList<TaikoPlayResult> PlayResults() => Rules is ScoreRules.Waddamburo ? playResults()
-        : [.. playResults().Select(play => play with { Score = play.ScoreBy(Rules) })];
+    public IReadOnlyList<TaikoPlayResult> PlayResults() => Gameplay.Rules is ScoreRules.Waddamburo ? playResults()
+        : [.. playResults().Select(play => play with { Score = play.ScoreBy(Gameplay.Rules) })];
 
     private IReadOnlyList<TaikoPlayResult> playResults() => Gameplay.Results is { Count: > 0 } results ? Match.WithPartnerResult(results)
         // ponytail: WADDAMBURO_RESULT_PLAYERS=2 shows the diagnostic result for both players.

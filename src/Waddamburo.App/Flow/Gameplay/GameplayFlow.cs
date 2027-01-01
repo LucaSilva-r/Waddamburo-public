@@ -1045,8 +1045,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
                 var sha = ChartHash.Compute(played, player.Course);
                 var id = Guid.NewGuid();
                 if (lane < Shell.Credit.Bests.Length)
-                    Shell.Credit.Bests[lane] = scores.PreviousBest(profile.Baid, sha, id, Shell.Rules)
-                        ?? Shell.Gameplay.Results[lane].ScoreBy(Shell.Rules);
+                    Shell.Credit.Bests[lane] = scores.PreviousBest(profile.Baid, sha, id, Shell.Gameplay.Rules)
+                        ?? Shell.Gameplay.Results[lane].ScoreBy(Shell.Gameplay.Rules);
                 // Failed plays are kept on this PC only (never uploaded, see ScoreStore.PendingPlays): the results'
                 // best then shows a hard song's progress; they get no crown or rank-in.
                 var cleared = Shell.Gameplay.Results[lane].Cleared;
