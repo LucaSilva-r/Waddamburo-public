@@ -55,7 +55,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private Action<HomeMenuAction>? _command;
     private Action? _openDevices;
     private bool _canCalibrate;
-    private static readonly string[] Devices = [S("service.device.keyboard"), S("service.device.controller"), S("service.device.midi")];
+    private readonly string[] _devices = [S("service.device.keyboard"), S("service.device.controller"), S("service.device.midi")];
 
     private int _tick;
     private ArcadeSettings _settings = Defaults;
@@ -461,10 +461,10 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     };
 
     private Row deviceRow() =>
-        new(S("service.device"), 400, () => $"{{{Devices[_device]}}}", 640, step => _device = wrap(_device, step, 0, PlatformInfo.IsMobile ? 1 : 2), () => true);
+        new(S("service.device"), 400, () => $"{{{_devices[_device]}}}", 640, step => _device = wrap(_device, step, 0, PlatformInfo.IsMobile ? 1 : 2), () => true);
 
     private Row bindingRow(string name, int pad, string? hint = null) => new(name, 400,
-        () => _listening && selectedBinding == pad ? (_tick / 18 % 2 == 0 ? Prompts[_device] : "") : padValue(pad), 640,
+        () => _listening && selectedBinding == pad ? (_tick / 18 % 2 == 0 ? _prompts[_device] : "") : padValue(pad), 640,
         Enter: () => listen(0), Hint: hint ?? S("service.pad.hint"));
 
     // A pad's (0-3) or a button's (4 on, see selectedBinding) inputs on the shown device, by name.
@@ -631,7 +631,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         ],
         Page.Io =>
         [
-            .. Enumerable.Range(0, 8).Select(pad => new Row($"{pad / 4 + 1}P {PadNames[pad % 4]}",
+            .. Enumerable.Range(0, 8).Select(pad => new Row($"{pad / 4 + 1}P {_padNames[pad % 4]}",
                 Value: () => (_down[pad] ? $"{{{S("service.on")}}} " : S("service.off") + " ") + _hits[pad].ToString(CultureInfo.InvariantCulture))),
             new(S("service.exit"), Gap: true, Enter: _menu.Pop),
         ],
@@ -727,7 +727,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             deviceRow(),
             new(S("service.set_up_all_pads"), 400, Gap: true, Enter: () => { _menu.Selection = FirstPadRow; listen(4); },
                 Hint: S("service.set_up_all_pads.hint")),
-            .. PadNames.SelectMany((name, pad) => new Row[] {
+            .. _padNames.SelectMany((name, pad) => new Row[] {
                 bindingRow(name, pad), new("", 400, () => padValue(pad, line: 1), 640),
             }),
             new(S("service.reset_to_default"), 400, Enter: () => set(s => s with { Controls = ControlBindings.Reset(s.Controls, _player, _device) }),
@@ -1012,8 +1012,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     // The sidebar expands only the links on the main page.
     private Row link(Page page) => new(title(page), Enter: () => open(page), Opens: () => this.page(page));
 
-    private static readonly string[] PadNames = [S("service.pad.ka_left"), S("service.pad.don_left"), S("service.pad.don_right"), S("service.pad.ka_right")];
-    private static readonly string[] Prompts = [S("service.prompt.key"), S("service.prompt.button"), S("service.prompt.pad")];
+    private readonly string[] _padNames = [S("service.pad.ka_left"), S("service.pad.don_left"), S("service.pad.don_right"), S("service.pad.ka_right")];
+    private readonly string[] _prompts = [S("service.prompt.key"), S("service.prompt.button"), S("service.prompt.pad")];
 
     // H:MM'SS, as the cabinet counts its hours.
     private static string time(long ticks)

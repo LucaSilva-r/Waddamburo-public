@@ -129,7 +129,18 @@ internal static class SettingsCatalog
         var name => Skins.Select(static skin => skin.ToLowerInvariant()).ToList().IndexOf(name) is var index and >= 0 ? index + 2 : 0,
     };
 
-    private static readonly Row[] Rows_ =
+    // Built on first use and again when the language changes: the rows hold their labels and hints as text, the class can be
+    // touched before the language is known, and a restart (another language) runs in the same process.
+    private static (string Language, Row[] Rows)? _rows;
+
+    private static Row[] rows()
+    {
+        if (_rows is not { } built || built.Language != Strings.Language)
+            _rows = built = (Strings.Language, build());
+        return built.Rows;
+    }
+
+    private static Row[] build() =>
     [
         new(SettingsPage.General),
         // Each language by its own name, so a player who cannot read the current one still finds theirs.
@@ -515,7 +526,7 @@ internal static class SettingsCatalog
     public static IEnumerable<Setting> On(SettingsPage page, ArcadeSettings settings)
     {
         SettingsPage? at = null;
-        foreach (var row in Rows_)
+        foreach (var row in rows())
         {
             if (row.Page is { } start)
                 at = start;

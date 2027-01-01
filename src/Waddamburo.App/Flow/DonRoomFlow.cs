@@ -37,9 +37,9 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     /// <summary>Don-chan's surface: the movie's fill slot "preview" shows it (the picture's: the preview slot's).</summary>
     private static readonly LumenNativeSurfaceKey DonSurface = new("don:0"), PictureSurface = new("don-room:picture");
 
-    private static readonly string[] PartLabels = [T("don.part.kigurumi"), T("don.part.head"), T("don.part.body"), T("don.part.make"), T("don.part.puchi"), T("don.part.colours"), T("don.part.pose")];
-    private static readonly string[] SlotLabels = [T("don.slot.face"), T("don.slot.body"), T("don.slot.limb")];
-    private static readonly string[] SectionLabels = [T("don.section.costume"), T("don.section.picture"), T("don.section.katsu"), T("don.section.event"), T("don.section.titles")];
+    private readonly string[] _partLabels = [T("don.part.kigurumi"), T("don.part.head"), T("don.part.body"), T("don.part.make"), T("don.part.puchi"), T("don.part.colours"), T("don.part.pose")];
+    private readonly string[] _slotLabels = [T("don.slot.face"), T("don.slot.body"), T("don.slot.limb")];
+    private readonly string[] _sectionLabels = [T("don.section.costume"), T("don.section.picture"), T("don.section.katsu"), T("don.section.event"), T("don.section.titles")];
 
     private Task<DonRoomState>? _loading;
     private CostumeEditor? _costumes, _picture;
@@ -57,7 +57,7 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     private bool _saveFocus;
     private int _presetFocus = -1;
     private (string Part, int Index)? _pendingTap;
-    private int? _page; // the keys' cursor on the page strip (SectionLabels.Length: the back button); null: below it
+    private int? _page; // the keys' cursor on the page strip (_sectionLabels.Length: the back button); null: below it
     private LumenNativeSurfaceKey? _fill;
     private bool _fillSet;
     private ScoreProfile? _player;
@@ -294,7 +294,7 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         if ((keys.IsDown(SdlKeyboardKey.Q) || keys.IsDown(SdlKeyboardKey.E)) && _shop?.Asking is null)
         {
             feedback("section");
-            showSection((_section + (keys.IsDown(SdlKeyboardKey.Q) ? SectionLabels.Length - 1 : 1)) % SectionLabels.Length);
+            showSection((_section + (keys.IsDown(SdlKeyboardKey.Q) ? _sectionLabels.Length - 1 : 1)) % _sectionLabels.Length);
             if (_page is not null)
                 _page = _section;
             return;
@@ -335,7 +335,7 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
 
     private MenuFocus.Line[] lines()
     {
-        MenuFocus.Line strip = new(SectionLabels.Length + 1, _section);
+        MenuFocus.Line strip = new(_sectionLabels.Length + 1, _section);
         if (shopShown)
             return _shop is not { } shop ? [strip]
                 : [strip, new(shop.Tabs.Count, shop.Category, Keeps: true), default, default,
@@ -344,7 +344,7 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             return [strip];
         var colours = editor.Category == CostumeEditor.ColoursTab;
         return [strip, new(editor.TabCount, editor.Category, Keeps: true), editor.Picture ? new(1) : new(editor.Presets.Count, editor.ActivePreset),
-            colours ? new(SlotLabels.Length, editor.ColourSlot) : default,
+            colours ? new(_slotLabels.Length, editor.ColourSlot) : default,
             new(editor.Items(editor.Category).Count, editor.Cursor,
                 colours ? PaletteColumns : editor.Category == CostumeEditor.PoseTab ? 1 : Columns, Keeps: true)];
     }
@@ -404,7 +404,7 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
         switch (at.Line)
         {
-            case StripLine when at.Index == SectionLabels.Length:
+            case StripLine when at.Index == _sectionLabels.Length:
                 Leave();
                 return true;
             case StripLine:
@@ -452,7 +452,7 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     }
 
     /// <summary>The keyboard focus on the back button (the page strip's last stop).</summary>
-    public bool BackFocused => _page == SectionLabels.Length;
+    public bool BackFocused => _page == _sectionLabels.Length;
 
     // The page's category tabs take the cursor (false: the page is still loading).
     private bool focusTabs()
@@ -520,7 +520,7 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
 
     private void showSection(int section)
     {
-        if (section < 0 || section >= SectionLabels.Length || section == _section)
+        if (section < 0 || section >= _sectionLabels.Length || section == _section)
             return;
         _pendingTap = null;
         _saveFocus = _locked = false;
@@ -828,8 +828,8 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         movie.Publish("don.saveLabel", LumenHostValue.FromString(T(_saving ? "don.saving" : "don.save")));
         movie.Publish("don.saving", LumenHostValue.FromBoolean(_saving));
         movie.Publish("don.partCount", LumenHostValue.FromNumber(editor?.TabCount ?? CostumeEditor.Parts.Length + 1));
-        for (var index = 0; index < PartLabels.Length; index++)
-            movie.PublishItem("don.partName", index, LumenHostValue.FromString(PartLabels[index]));
+        for (var index = 0; index < _partLabels.Length; index++)
+            movie.PublishItem("don.partName", index, LumenHostValue.FromString(_partLabels[index]));
         movie.Publish("don.part", LumenHostValue.FromNumber(part));
         movie.Publish("don.onTabs", LumenHostValue.FromBoolean(editor?.OnTabs ?? false));
         movie.Publish("don.cursor", LumenHostValue.FromNumber(editor?.Cursor ?? 0));
@@ -845,10 +845,10 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
                 movie.PublishItem("don.itemColour", index, LumenHostValue.FromString(hex(index)));
         movie.Publish("don.onSlots", LumenHostValue.FromBoolean(editor?.OnSlots ?? false));
         movie.Publish("don.slot", LumenHostValue.FromNumber(editor?.ColourSlot ?? 0));
-        movie.Publish("don.slotCount", LumenHostValue.FromNumber(SlotLabels.Length));
-        for (var index = 0; index < SlotLabels.Length; index++)
+        movie.Publish("don.slotCount", LumenHostValue.FromNumber(_slotLabels.Length));
+        for (var index = 0; index < _slotLabels.Length; index++)
         {
-            movie.PublishItem("don.slotName", index, LumenHostValue.FromString(SlotLabels[index]));
+            movie.PublishItem("don.slotName", index, LumenHostValue.FromString(_slotLabels[index]));
             movie.PublishItem("don.slotColour", index, LumenHostValue.FromString(hex(editor?.ColourOf(index) ?? -1)));
         }
         movie.Publish("don.presetCount", LumenHostValue.FromNumber(picture ? 0 : editor?.Presets.Count ?? 0));
@@ -863,9 +863,9 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         movie.Publish("don.message", message is null ? LumenHostValue.Undefined : LumenHostValue.FromString(message));
         movie.Publish("don.playerName", LumenHostValue.FromString(_player?.DisplayName ?? ""));
         movie.Publish("don.playerTitle", LumenHostValue.FromString(_player?.Title ?? ""));
-        movie.Publish("don.sectionCount", LumenHostValue.FromNumber(SectionLabels.Length));
-        for (var index = 0; index < SectionLabels.Length; index++)
-            movie.PublishItem("don.sectionName", index, LumenHostValue.FromString(SectionLabels[index]));
+        movie.Publish("don.sectionCount", LumenHostValue.FromNumber(_sectionLabels.Length));
+        for (var index = 0; index < _sectionLabels.Length; index++)
+            movie.PublishItem("don.sectionName", index, LumenHostValue.FromString(_sectionLabels[index]));
         movie.Publish("don.section", LumenHostValue.FromNumber(_section));
         if (shopShown)
         {
