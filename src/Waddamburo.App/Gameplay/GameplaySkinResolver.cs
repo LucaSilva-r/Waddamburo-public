@@ -122,7 +122,7 @@ internal sealed class GameplaySkinResolver
     {
         var path = Path.Combine(_lumenRoot, archive);
         if (!File.Exists(path)) return null;
-        var ddp = DdpArchive.Open(File.ReadAllBytes(path));
+        var ddp = DdpArchive.OpenFile(path);
         var movies = ddp.Index.Movies.Select(movie => movie.Name).ToArray();
         // ponytail: only skins built from the standard parts are wired; others keep the original mix.
         if (!movies.Any(movie => GameplaySceneComposition.Role(Path.GetFileNameWithoutExtension(movie)) == "donbg"))

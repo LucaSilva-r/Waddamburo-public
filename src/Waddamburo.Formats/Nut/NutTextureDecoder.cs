@@ -9,7 +9,7 @@ public static class NutTextureDecoder
     {
         ArgumentNullException.ThrowIfNull(texture);
         var parserLimits = limits ?? ParserLimits.Default;
-        return texture.Format switch
+        var pixels = texture.Format switch
         {
             NutPixelFormat.Bc1 => BlockCompressionDecoder.DecodeBc1(
                 texture.Data.Span,
@@ -29,6 +29,9 @@ public static class NutTextureDecoder
             NutPixelFormat.Argb or NutPixelFormat.ArgbAlternate => decodeArgb(texture, parserLimits),
             _ => throw new FormatReadException($"Unsupported NTP3 texture format {texture.Format}", texture.HeaderOffset + 0x13),
         };
+        // The data may be a slice of a mapped archive, which its span alone does not keep mapped.
+        GC.KeepAlive(texture);
+        return pixels;
     }
 
     private static byte[] decodeArgb(NutTexture texture, ParserLimits limits)

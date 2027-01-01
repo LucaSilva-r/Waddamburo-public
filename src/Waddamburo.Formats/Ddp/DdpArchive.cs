@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using Waddamburo.Formats.IO;
 
 namespace Waddamburo.Formats.Ddp;
 
@@ -20,6 +22,32 @@ public sealed class DdpArchive
 
     public static DdpArchive Open(ReadOnlyMemory<byte> data, ParserLimits? limits = null) =>
         new(data, DdpArchiveIndex.Parse(data, limits));
+
+    private static readonly ConcurrentDictionary<string, WeakReference<DdpArchive>> OpenFiles = new();
+
+    /// <summary>
+    /// An archive file, memory-mapped (<see cref="MappedFileMemory"/>): textures read once for an upload cost no
+    /// heap, and the OS can drop their pages again. While the archive is in use, opening its file again returns it
+    /// (as the first open parsed it, with that open's limits).
+    /// </summary>
+    public static DdpArchive OpenFile(string path, ParserLimits? limits = null)
+    {
+        var fullPath = Path.GetFullPath(path);
+        if (OpenFiles.TryGetValue(fullPath, out var open) && open.TryGetTarget(out var archive))
+            return archive;
+        archive = Open(contents(fullPath), limits);
+        OpenFiles[fullPath] = new WeakReference<DdpArchive>(archive);
+        return archive;
+    }
+
+    // Read whole where the platform or the file system can't map it.
+    private static ReadOnlyMemory<byte> contents(string path)
+    {
+        try { return MappedFileMemory.Map(path); }
+        catch (Exception exception) when (exception is IOException or NotSupportedException or UnauthorizedAccessException
+            or DllNotFoundException or EntryPointNotFoundException)
+        { return File.ReadAllBytes(path); }
+    }
 
     public DdpMovieView OpenMovie(string name) => OpenMovie(Index.GetMovie(name));
 

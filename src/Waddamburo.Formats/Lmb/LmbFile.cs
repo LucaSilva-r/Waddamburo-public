@@ -10,7 +10,7 @@ public sealed class LmbFile
 {
     public const int HeaderLength = 0x40;
 
-    private readonly FrozenDictionary<uint, ImmutableArray<LmbRecord>> _recordsByTag;
+    private FrozenDictionary<uint, ImmutableArray<LmbRecord>>? _recordsByTag;
 
     private LmbFile(
         int fileLength,
@@ -22,9 +22,6 @@ public sealed class LmbFile
         IsLittleEndian = isLittleEndian;
         HeaderBytes = headerBytes;
         Records = records;
-        _recordsByTag = records
-            .GroupBy(record => record.Tag)
-            .ToFrozenDictionary(group => group.Key, group => group.ToImmutableArray());
     }
 
     public int FileLength { get; }
@@ -87,7 +84,7 @@ public sealed class LmbFile
                 wordCount,
                 offset,
                 payloadOffset,
-                ImmutableArray.CreateRange(data.Span.Slice(headerOffset, 8).ToArray()),
+                data.Slice(headerOffset, 8),
                 data.Slice(checked((int)payloadOffset), checked((int)payloadLength))));
             offset = checked(payloadOffset + payloadLength);
         }
@@ -116,7 +113,10 @@ public sealed class LmbFile
     }
 
     public ImmutableArray<LmbRecord> GetRecords(uint tag) =>
-        _recordsByTag.GetValueOrDefault(tag, ImmutableArray<LmbRecord>.Empty);
+        (_recordsByTag ??= Records
+            .GroupBy(record => record.Tag)
+            .ToFrozenDictionary(group => group.Key, group => group.ToImmutableArray()))
+        .GetValueOrDefault(tag, ImmutableArray<LmbRecord>.Empty);
 
     public LmbRecord GetSingleRecord(uint tag)
     {
@@ -135,7 +135,7 @@ public sealed class LmbFile
         destination.Write(HeaderBytes.AsSpan());
         foreach (var record in Records)
         {
-            destination.Write(record.HeaderBytes.AsSpan());
+            destination.Write(record.HeaderBytes.Span);
             destination.Write(record.Payload.Span);
         }
     }
@@ -167,7 +167,7 @@ public sealed record LmbRecord(
     uint WordCount,
     long HeaderOffset,
     long PayloadOffset,
-    ImmutableArray<byte> HeaderBytes,
+    ReadOnlyMemory<byte> HeaderBytes,
     ReadOnlyMemory<byte> Payload)
 {
     public long PayloadLength => checked((long)WordCount * 4);

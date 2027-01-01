@@ -43,7 +43,7 @@ internal static class FolderArtPainter
         var path = Path.Combine(assetRoot, movieName, "packeddata.ddp");
         if (!File.Exists(path))
             return null;
-        var content = LumenMovieContent.Load(DdpArchive.Open(File.ReadAllBytes(path)).OpenMovie($"{movieName}/{movieName}.lm"));
+        var content = LumenMovieContent.Load(DdpArchive.OpenFile(path).OpenMovie($"{movieName}/{movieName}.lm"));
         var movie = content.Definition;
         foreach (var sprite in movie.Sprites)
         {
