@@ -60,6 +60,10 @@ public sealed unsafe partial class SdlApplication : IDisposable
             // Landscape only (either way up): SDL otherwise lets a resizable window follow the phone into portrait.
             if (PlatformInfo.IsMobile)
                 SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+            // SDL goes through XWayland where the compositor lacks fifo-v1: presenting to a covered
+            // window blocks there, which the loop allows for (RenderThreadReady). SDL_VIDEO_DRIVER still wins over this.
+            if (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 })
+                SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland,x11");
             if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO))
                 throw sdlFailure("initialize SDL video");
             _sdlInitialized = true;
@@ -219,6 +223,9 @@ public sealed unsafe partial class SdlApplication : IDisposable
             if (pad != IntPtr.Zero)
                 SDL_CloseGamepad((SDL_Gamepad*)pad);
         Array.Clear(_pads);
+        // Closed while covered (see FramesDone): bgfx would wait for that frame for ever. The process's end frees the rest.
+        if (_bgfxInitialized && !BgfxSupport.FramesDone())
+            return;
         _renderer?.ImGuiLayer?.Dispose();
         _renderer?.Dispose();
         _renderer = null;

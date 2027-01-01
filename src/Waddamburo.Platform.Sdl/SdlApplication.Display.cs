@@ -103,7 +103,7 @@ public sealed unsafe partial class SdlApplication
             return [];
         var caps = Bgfx.bgfx.get_caps();
         var renderer = $"renderer\t{BgfxSupport.RendererName}, GPU {SystemInfo.Vendor(caps->vendorId.ToString(System.Globalization.CultureInfo.InvariantCulture))} "
-            + $"{caps->vendorId:x4}:{caps->deviceId:x4}";
+            + $"{caps->vendorId:x4}:{caps->deviceId:x4}, {SDL_GetCurrentVideoDriver()} window";
         var stats = Bgfx.bgfx.get_stats();
         var mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(_window));
         return [renderer, $"display\tbackbuffer {stats->width}x{stats->height}, display mode "

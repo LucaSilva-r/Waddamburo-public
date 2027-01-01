@@ -285,14 +285,22 @@ namespace Waddamburo.Platform.Sdl.Rendering
         {
             lock (s_pendingLock)
                 s_surfaceGone = true;
+            FramesDone();
+        }
+
+        /// <summary>Waits, at most a second, for the render thread to finish the frames it has. False: it is stuck presenting,
+        /// as Wayland without fifo-v1 leaves it while the window is covered.</summary>
+        public static bool FramesDone()
+        {
             var deadline = Environment.TickCount64 + 1000;
             while (Environment.TickCount64 < deadline)
             {
                 lock (s_pendingLock)
                     if (s_pendingFrames == 0)
-                        return;
+                        return true;
                 Thread.Sleep(1);
             }
+            return false;
         }
 
         /// <summary>The surface is back: frames go out again (the caller resets bgfx onto it).</summary>

@@ -186,6 +186,7 @@ public sealed unsafe partial class SdlApplication
                 pendingPresses.Add(new SdlKeyPress(key, TimeSpan.FromTicks(checked((long)(timestamp / 100)))));
         }
         SystemPriority.FavourThread(); // the game thread paces the frames
+        var wayland = SDL_GetCurrentVideoDriver() == "wayland";
         var hitchTrace = DiagnosticSwitches.HitchTrace;
         long previousFrameEnd = 0;
         (int Gen0, int Gen1, int Gen2, TimeSpan Pause) hitchGc = default;
@@ -558,6 +559,27 @@ public sealed unsafe partial class SdlApplication
                     updateFrame(new SdlKeyboardSnapshot(_pressedKeys, pendingPresses,
                         TimeSpan.FromTicks(checked((long)(SDL_GetTicksNS() / 100)))));
                     pendingPresses.Clear();
+                }
+                // Wayland without fifo-v1 presents nothing while the window is covered: the game goes on undrawn (an online
+                // match, the music), a tick at a time. Elsewhere a frame this late is a slow one, and its ticks wait for it.
+                if (wayland && previousFrameEnd != 0 && Stopwatch.GetElapsedTime(previousFrameEnd) > TimeSpan.FromSeconds(0.5)
+                    && Stopwatch.GetElapsedTime(previousTimestamp) is var undrawn && undrawn.TotalSeconds * clock.TicksPerSecond >= 1)
+                {
+                    previousTimestamp = Stopwatch.GetTimestamp();
+                    eventTime = TimeSpan.FromTicks(checked((long)(SDL_GetTicksNS() / 100)));
+                    keyboard = new SdlKeyboardSnapshot(_pressedKeys, pendingPresses, eventTime);
+                    updateFrame?.Invoke(keyboard);
+                    delivered = updateFrame is not null;
+                    var covered = clock.AddElapsed(undrawn, tickAction, tickLimit is int most ? most - simulationTicks : int.MaxValue);
+                    if (delivered)
+                        pendingPresses.Clear();
+                    simulationTicks += covered.ExecutedTicks;
+                    droppedTicks += covered.DroppedTicks;
+                    if (_discardElapsed)
+                    {
+                        _discardElapsed = false;
+                        previousTimestamp = Stopwatch.GetTimestamp();
+                    }
                 }
                 Thread.Sleep(1);
                 continue;
