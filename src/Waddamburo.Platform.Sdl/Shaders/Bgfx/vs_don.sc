@@ -19,7 +19,9 @@ void main()
     vec4 clip = mul(u_camera, vec4(worldPosition, 1.0));
     // The camera's clip-W row: the view direction for the rim test.
     vec3 viewAxis = mul(vec4(0.0, 0.0, 0.0, 1.0), u_camera).xyz;
-    v_facing = dot(normalize(worldNormal), -normalize(viewAxis));
+    // Nijiiro's camera is orthographic: its row is zero and nothing is cut (normalizing it is undefined, and
+    // Metal's fast math cut every hull line).
+    v_facing = dot(viewAxis, viewAxis) > 0.0 ? dot(normalize(worldNormal), -normalize(viewAxis)) : 0.0;
     if (u_outline.x > 0.0)
     {
         vec2 projectedNormal = mul(u_camera, vec4(worldNormal, 0.0)).xy;
