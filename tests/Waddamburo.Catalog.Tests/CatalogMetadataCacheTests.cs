@@ -116,6 +116,25 @@ public sealed partial class CatalogMetadataCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task AClosedGamesChecksEndHeldOrStillWaiting()
+    {
+        using (new CatalogMetadataCache(Database).Open(Root, "v1", sourceTree: true)) { } // walked, inventory stored
+        var held = new CatalogMetadataCache(Database) { Paused = true };
+        var waiting = new CatalogMetadataCache(Database) { RevalidateAfter = Task.Delay(Timeout.Infinite) };
+        foreach (var cache in (CatalogMetadataCache[])[held, waiting])
+        {
+            using (cache.Open(Root, "v1", sourceTree: true)) { }
+            await Task.Delay(150); // (a held one is in its walk by now)
+            Assert.False(cache.Revalidations.IsCompleted);
+            cache.Stop();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cache.Revalidations.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        var next = new CatalogMetadataCache(Database); // the next game's are not behind them
+        using (next.Open(Root, "v1", sourceTree: true)) { }
+        await next.Revalidations.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public void AnInstallationLeftOutForOneStartIsWalkedWhenItComesBack()
     {
         CatalogMetadataScope Install(CatalogMetadataCache cache) => cache.Open(Root, "v1", sourceTree: true);

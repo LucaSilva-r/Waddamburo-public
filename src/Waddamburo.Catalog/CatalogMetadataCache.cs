@@ -33,7 +33,7 @@ public sealed class CatalogMetadataCache(string databasePath)
     {
         var started = Task.Run(async () =>
         {
-            await RevalidateAfter.ConfigureAwait(false);
+            await RevalidateAfter.WaitAsync(Stopped).ConfigureAwait(false);
             report();
             await check().ConfigureAwait(false);
             Interlocked.Increment(ref _checked);
@@ -41,6 +41,16 @@ public sealed class CatalogMetadataCache(string databasePath)
         });
         lock (_checks) _checks.Add(started);
     }
+
+    private readonly CancellationTokenSource _stop = new();
+
+    internal CancellationToken Stopped => _stop.Token;
+
+    /// <summary>
+    /// Ends the background checks (the game closes). A restart is in the same process: a check still waiting, or held by
+    /// <see cref="Paused"/> for good, kept the whole last game in memory, and the next one's checks behind it.
+    /// </summary>
+    public void Stop() => _stop.Cancel();
 
     private int _misses;
 
@@ -241,7 +251,10 @@ public sealed class CatalogMetadataScope : IDisposable
         {
             cancellation.ThrowIfCancellationRequested();
             while (held?.Invoke() == true)
+            {
                 Thread.Sleep(100);
+                cancellation.ThrowIfCancellationRequested();
+            }
             // A linked file is stamped by what it points at (its own size and time never change); a dead link is no file.
             if (target(file) is { } real)
                 found[file.FullName] = new Stamp(real.Length, real.LastWriteTimeUtc.Ticks);
@@ -273,11 +286,11 @@ public sealed class CatalogMetadataScope : IDisposable
     // Walks the installation again after a start from its stored inventory; a difference is stored for the next start.
     private async Task revalidate()
     {
-        await Walking.WaitAsync().ConfigureAwait(false);
+        await Walking.WaitAsync(_owner.Stopped).ConfigureAwait(false);
         try
         {
             var elapsed = System.Diagnostics.Stopwatch.StartNew();
-            var now = walk(_root, _sourceTree, _within, CancellationToken.None, () => _owner.Paused);
+            var now = walk(_root, _sourceTree, _within, _owner.Stopped, () => _owner.Paused);
             if (now.Count == _files.Count && now.All(file => _files.GetValueOrDefault(file.Key) == file.Value)) return;
             using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
             {

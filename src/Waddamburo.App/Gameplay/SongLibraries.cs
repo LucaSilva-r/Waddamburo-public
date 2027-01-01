@@ -328,5 +328,9 @@ internal sealed class SongLibraries : IDisposable
         return false;
     }
 
-    public void Dispose() => _catalog.Dispose();
+    public void Dispose()
+    {
+        MetadataCache?.Stop();
+        _catalog.Dispose();
+    }
 }
