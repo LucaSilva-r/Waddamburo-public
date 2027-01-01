@@ -78,9 +78,20 @@ public sealed class DanModule(CreditState credit, Func<ScoreStore?> scores, Func
     /// Nijiiro's dojo has one year's courses: the newest year whose songs the library has all of, which is the
     /// installed version's own. Green's when no year is served or complete.
     /// </summary>
-    public string NijiiroSeries() => allSeries().Select(static series => series.Id)
-        .Where(static id => id.StartsWith("nijiiro-20", StringComparison.Ordinal)).OrderDescending(StringComparer.Ordinal)
-        .FirstOrDefault(id => Courses(id) is { Count: > 0 } courses && courses.All(static course => course.Playable)) ?? "green";
+    public string NijiiroSeries()
+    {
+        // Kept until the courses or the library change: the entry asks every tick, and matching every year's songs
+        // against the library each time was nearly all it did (14 fps on a slow phone).
+        var (series, charts) = (_series, _charts);
+        if (_nijiiro is not { } known || known.Series != series || known.Charts != charts)
+            _nijiiro = known = new(series, charts, allSeries().Select(static series => series.Id)
+                .Where(static id => id.StartsWith("nijiiro-20", StringComparison.Ordinal)).OrderDescending(StringComparer.Ordinal)
+                .FirstOrDefault(id => Courses(id) is { Count: > 0 } courses && courses.All(static course => course.Playable)) ?? "green");
+        return known.Id;
+    }
+
+    private sealed record NijiiroYear(object Series, object Charts, string Id);
+    private volatile NijiiroYear? _nijiiro;
 
     /// <summary>
     /// The library's song a course song stands for: the one whose chart is played (a community chart's song has its own

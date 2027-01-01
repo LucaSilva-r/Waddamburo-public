@@ -43,6 +43,7 @@ public sealed class DanModuleTests
         static string picked(params DanSeries[] series)
         {
             var dan = new DanModule(new CreditState(), static () => null, static () => false);
+            Assert.Equal("green", dan.NijiiroSeries()); // (the answer is kept: not past a change)
             dan.Load(new DanLibrary(new GlobalSongCatalog([]).Current, new ChartHashes(null, static (_, _, _) => throw new InvalidDataException()),
                 static (_, _, _) => throw new InvalidDataException()), new Fixed(series));
             return dan.NijiiroSeries();
