@@ -1144,6 +1144,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 bannerShown = true;
                 var cleared = dan is not null ? Waddamburo.Game.Dan.DanExams.Passes(dan, danProgress, gold: false, danSongEnds)
                     : (stage?.State ?? gauge.State) != TaikoGaugeState.BelowClear;
+                if (dan is not null)
+                    publish("dan.passed", LumenHostValue.FromString(Waddamburo.Game.Flow.ResultNames.DanPassed(
+                        Waddamburo.Game.Dan.DanCourseResult.LevelOf(dan, danProgress, danSongEnds))));
                 emit("song.ended", LumenHostValue.FromBoolean(cleared), LumenHostValue.FromBoolean(cleared && !missed));
                 // Waiwai has no end banner, and none of its sounds (traced session11-waiwai: the song ends on the results
                 // voice alone).

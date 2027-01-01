@@ -114,6 +114,9 @@ public static class ResultNames
         movie.Publish("player.danGold", LumenHostValue.FromBoolean(TaikoGuest.DanGold(drum - 1)), drum);
     }
 
+    /// <summary>A course's <see cref="DanCourseResult.LevelOf"/> as movies read it (dan.passed).</summary>
+    public static string DanPassed(int level) => level switch { 2 => "gold", 1 => "red", _ => "failed" };
+
     /// <summary>
     /// A course's results: its totals under the player's <paramref name="drum"/>, its outcome, the requirements where the
     /// course ended, and each song's row (<paramref name="titles"/>: the course's song titles, in order).
@@ -129,7 +132,7 @@ public static class ResultNames
         publishBoard(movie, drum);
         movie.Publish("dan.level", n(dan.Course.Level));
         movie.Publish("dan.name", LumenHostValue.FromString(dan.Course.Name));
-        movie.Publish("dan.passed", LumenHostValue.FromString(dan.Level switch { 2 => "gold", 1 => "red", _ => "failed" }));
+        movie.Publish("dan.passed", LumenHostValue.FromString(DanPassed(dan.Level)));
         movie.Publish("dan.songsPlayed", n(dan.SongsPlayed));
         movie.Publish("result.score", n(total.Score), drum);
         movie.Publish("result.good", n(total.Goods), drum);

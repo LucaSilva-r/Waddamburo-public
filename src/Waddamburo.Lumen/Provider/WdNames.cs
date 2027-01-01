@@ -352,7 +352,7 @@ public static class WdNames
         new("revival.result", WdKind.State, "text", "retry", "The revival drum roll's outcome: success (the credit goes on) or fail (it ends); no value while it runs.", "success"),
         new("revival.done", WdKind.Request, "", "retry", "The movie has shown the outcome: go on (song select after a success, the end of the credit after a fail).", ""),
         new("gameover.done", WdKind.Request, "", "gameover", "The end-of-credit screen is over: back to the attract loop.", ""),
-        new("dan.passed", WdKind.State, "text", "result", "The dan course's outcome on its results: gold, red or failed.", "red"),
+        new("dan.passed", WdKind.State, "text", "play", "The dan course's outcome, from its end banner (told before song.ended) to its results: gold, red or failed.", "red"),
         new("dan.songsPlayed", WdKind.State, "number", "result", "How many of the course's songs were played (a failed course ends early).", "2"),
         new("dan.songTitle", WdKind.List, "text", "play", "A course song's title, from its first song's play to the course's results.", "Senbonzakura"),
         new("dan.songGood", WdKind.List, "number", "result", "A course song's GOODs.", "300"),

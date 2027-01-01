@@ -2573,8 +2573,8 @@
       "name": "dan.passed",
       "kind": "state",
       "type": "text",
-      "scope": "result",
-      "description": "The dan course's outcome on its results: gold, red or failed.",
+      "scope": "play",
+      "description": "The dan course's outcome, from its end banner (told before song.ended) to its results: gold, red or failed.",
       "sample": "red"
     },
     {
