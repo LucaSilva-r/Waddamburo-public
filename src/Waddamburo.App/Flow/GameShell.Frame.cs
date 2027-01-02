@@ -578,6 +578,13 @@ internal sealed partial class GameShell
         if (InAttract || _gameplay.Demo && Scenes.OnLane)
             return PlatformInfo.IsMobile || Arcade.Home && Application.TouchActive
                 ? [key(SdlKeyboardKey.Escape, Strings.T("menu.settings"), Scenes.OnLane ? 565 : corner, 8, 150, 63)] : []; // over the demo: clear of its title
+        // The engine's own corner row (Nijiiro): Green's round button at its end, only where the scores open.
+        if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen && !Frontend.CornerButtons)
+        {
+            var size = TouchDrum.BackSize * 720;
+            return ScoresAllowed ? [key(GameActions.Key(GameAction.Scores), ScoreCursor() is null ? TouchDrumOverlay.ScoresKeyOff : TouchDrumOverlay.ScoresKey,
+                corner + 158 - size + 4, 0, size - 4, size)] : [];
+        }
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)
             return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"),
                 Frontend.TakesPointer && Frontend.CornerButtons ? 1052 : corner, 8, 150, 63)];

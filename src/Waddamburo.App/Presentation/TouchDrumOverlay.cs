@@ -105,12 +105,18 @@ internal static class TouchDrumOverlay
     private static float cornerSize => TouchDrum.BackSize * StageHeight - 14;
 
     /// <summary>The scene's own touch buttons (<see cref="TouchKey"/>): dark keycaps; "&lt;", "&gt;", "^" and "v" are
-    /// drawn as arrows, any other label as text.</summary>
+    /// drawn as arrows, <see cref="ScoresKey"/> as the round scores button, any other label as text.</summary>
     public static IEnumerable<RenderQuad> KeyQuads(OverlayPainter painter, IReadOnlyList<TouchKey> keys, ulong[] hits, ulong now)
     {
         for (var index = 0; index < Math.Min(keys.Count, TouchDrum.MaxKeys); index++)
         {
             var key = keys[index];
+            if (key.Label is ScoresKey or ScoresKeyOff)
+            {
+                // Its square ends the corner row, which keeps 4 px from a key: 3 here make the buttons' 7.
+                yield return ScoresQuad(painter, key.Label == ScoresKey, key.X * StageWidth + 3, 6, flash(hits[TouchDrum.KeyBase + index], now));
+                continue;
+            }
             float w = key.Width * StageWidth, h = key.Height * StageHeight - Drop;
             var step = MathF.Round(flash(hits[TouchDrum.KeyBase + index], now) * 4) / 4;
             yield return painter.Canvas(("touch-key", key.Label, w, h, step), key.X * StageWidth, key.Y * StageHeight, w, h + Drop, canvas =>
@@ -164,8 +170,12 @@ internal static class TouchDrumOverlay
 
     private static readonly (byte, byte, byte) Disabled = (144, 144, 144), Mint = (70, 199, 144);
 
-    public static RenderQuad ScoresQuad(OverlayPainter painter, bool enabled) =>
-        round(painter, enabled ? "scores" : "scores-off", 0, 0, cornerSize, enabled ? Purple : Disabled, 0,
+    /// <summary>A <see cref="TouchKey"/>'s label: the scores button, and greyed while the cursor is on no song.</summary>
+    public const string ScoresKey = "scores", ScoresKeyOff = "scores-off";
+
+    /// <summary>Song select's scores button: a violet button with bars.</summary>
+    public static RenderQuad ScoresQuad(OverlayPainter painter, bool enabled, float x = 0, float y = 0, float pressed = 0) =>
+        round(painter, enabled ? ScoresKey : ScoresKeyOff, x, y, cornerSize, enabled ? Purple : Disabled, pressed,
             (canvas, at, unit) =>
             {
                 foreach (var outline in Outlines)
