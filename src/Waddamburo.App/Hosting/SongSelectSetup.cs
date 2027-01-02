@@ -96,7 +96,7 @@ internal sealed class SongSelectSetup(
     {
         var memory = Memory;
         var view = CreateView();
-        var (start, startSong) = memory.Start(view, _current?.Picked);
+        var (start, startSong) = memory.Start(view, _current?.Picked, _current?.PickedStars);
         return _current = new SongSelectSession(view, textures, previews, playRequests)
         {
             Counting = counting,

@@ -87,20 +87,24 @@ internal sealed class SongSelectMemory(SongCatalogSnapshot catalog, Func<ArcadeS
 
     private bool _searchShown;
     private (CategoryKey Category, SongKey Song)? _lastPick;
+    private CourseStarChoice? _lastStars; // the by-difficulty folder's choice _lastPick was made in
 
     /// <summary>A new cabinet credit: Song Select no longer starts on the previous credit's song.</summary>
-    public void ForgetLastSong() => _lastPick = null;
+    public void ForgetLastSong() => (_lastPick, _lastStars) = (null, null);
 
     /// <summary>
     /// Where a Song Select listing <paramref name="view"/> starts (category, song; -1: its first), after the one
     /// that closed picked <paramref name="picked"/>: back from a library, on the folder that leads to it; otherwise on
-    /// the last song played, when the view lists it. The one-shot starts (a spine, a library, a search) are used up.
+    /// the last song played, when the view lists it; one picked by difficulty (<paramref name="stars"/>) in that folder,
+    /// filled again as it was. The one-shot starts (a spine, a library, a search) are used up.
     /// </summary>
-    public (int Category, int Song) Start(SongSelectCatalogView view, (CategoryKey Category, SongKey Song)? picked)
+    public (int Category, int Song) Start(SongSelectCatalogView view, (CategoryKey Category, SongKey Song)? picked,
+        CourseStarChoice? stars = null)
     {
-        _lastPick = picked ?? _lastPick;
+        if (picked is not null)
+            (_lastPick, _lastStars) = (picked, stars);
         if (_focus is { } focus)
-            (_lastPick, _focus) = (focus, null);
+            (_lastPick, _lastStars, _focus) = (focus, null, null);
         var (start, startSong) = (0, -1);
         if (OnlineSong is not null)
             (start, startSong) = (0, 0);
@@ -110,12 +114,22 @@ internal sealed class SongSelectMemory(SongCatalogSnapshot catalog, Func<ArcadeS
             start = Math.Max(view.Categories.ToList().FindIndex(category => category.Control == control), 0);
         else if (_libraryLeft is { } left)
             start = Math.Max(view.LinkCategory(left), 0);
+        else if (_lastStars is { } choice && _lastPick is { } sorted && inStars(view, choice, sorted.Song) is { } there)
+            (start, startSong) = there;
         else if (_lastPick is { } pick && (view.Find(pick.Category, pick.Song) ?? view.FindAnywhere(pick.Song)) is { } found)
             (start, startSong) = found;
         _libraryLeft = null;
         _browseLeft = null;
         _searchShown = false;
         return (start, startSong);
+    }
+
+    private static (int Category, int Song)? inStars(SongSelectCatalogView view, CourseStarChoice choice, SongKey song)
+    {
+        if (!view.CourseStarSongs(choice.Course, choice.Stars).Any(entry => entry.Descriptor.Key == song))
+            return null; // another library's, or locked now
+        view.SelectCourseStar(choice.Course, choice.Stars, choice.Order, choice.Drum);
+        return view.Find(SongSelectCatalogView.CourseStarKey, song);
     }
 
     /// <summary>

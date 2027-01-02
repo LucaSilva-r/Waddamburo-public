@@ -128,6 +128,12 @@ public sealed record FolderLook(uint Rgb, LumenNativeSurfaceKey Spine, LumenNati
     public static string StyleOf(uint rgb) => $"#{rgb:x6}";
 }
 
+/// <summary>
+/// A choice in the by-difficulty folder: the course (0 easy..4 ura), its ★, the order (<see cref="DifficultyChoices"/>)
+/// and the drum that chose (1 or 2; 0: unknown).
+/// </summary>
+public readonly record struct CourseStarChoice(int Course, int Stars, int Order, int Drum);
+
 /// <summary>A spine that cycles the library's folder grouping or song order (decides at once).</summary>
 public enum SongBrowseControl { Group, Sort }
 
@@ -578,15 +584,26 @@ public sealed class SongSelectCatalogView
     /// <summary>A song's ★ on a course (0 easy..4 ura) as the panel counts it; null without that course.</summary>
     public static int? CourseStar(SongSelectSong song, int course) => star(song, course);
 
-    /// <summary>Fills the by-difficulty folder with the songs of that course and ★ (library order).</summary>
-    public void SelectCourseStar(int course, int stars)
+    /// <summary>
+    /// Fills the by-difficulty folder with the songs of that course and ★ (library order). <paramref name="order"/>
+    /// (<see cref="DifficultyChoices"/>) and the <paramref name="drum"/> that chose (1 or 2; 0: unknown) are the movie's.
+    /// </summary>
+    public void SelectCourseStar(int course, int stars, int order = 0, int drum = 0)
     {
-        if (CourseStarCategory is var index and >= 0)
-            Categories = Categories.SetItem(index, Categories[index] with
-            {
-                Songs = [.. _courseStarPool.Where(song => star(song, course) == stars)],
-            });
+        if (CourseStarCategory is not (var index and >= 0))
+            return;
+        Categories = Categories.SetItem(index, Categories[index] with
+        {
+            Songs = [.. _courseStarPool.Where(song => star(song, course) == stars)],
+        });
+        CourseStarShown = new CourseStarChoice(course, stars, order, drum);
     }
+
+    /// <summary>What the by-difficulty folder lists; null before a choice (it is empty).</summary>
+    public CourseStarChoice? CourseStarShown { get; private set; }
+
+    /// <summary>The choice a song was picked under; null outside the by-difficulty folder.</summary>
+    public CourseStarChoice? CourseStarOf(int category) => category == CourseStarCategory ? CourseStarShown : null;
 
     /// <summary>The folder a song is remembered in: its own genre's when picked in the by-difficulty folder.</summary>
     public CategoryKey HomeOf(int category, SongKey song) =>

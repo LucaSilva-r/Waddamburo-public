@@ -1170,6 +1170,30 @@
       "sample": "0"
     },
     {
+      "name": "stars.shown",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "What the by-difficulty folder lists as Song Select loads, back from a song picked in it: an index of stars.songs, with the folder open; undefined when it is empty.",
+      "sample": "37"
+    },
+    {
+      "name": "stars.shownOrder",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The order stars.shown was chosen with, as in stars.choiceOrder; undefined with it.",
+      "sample": "0"
+    },
+    {
+      "name": "stars.shownDrum",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The drum that chose stars.shown (1 or 2); undefined when unknown.",
+      "sample": "1"
+    },
+    {
       "name": "stars.recommended",
       "kind": "state",
       "type": "number",

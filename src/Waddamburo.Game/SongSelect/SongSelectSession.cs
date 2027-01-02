@@ -257,14 +257,17 @@ public sealed class SongSelectSession
     /// <summary>The folder and song of the last course decided (to come back to it).</summary>
     public (CategoryKey Category, SongKey Song)? Picked { get; private set; }
 
+    /// <summary>The by-difficulty folder's choice when <see cref="Picked"/> was picked in it; null: picked elsewhere.</summary>
+    public CourseStarChoice? PickedStars { get; private set; }
+
     /// <summary>Forgets the last course decided (a new credit starts on the default song).</summary>
-    public void ForgetPicked() => Picked = null;
+    public void ForgetPicked() => (Picked, PickedStars) = (null, null);
 
     /// <summary>Remembers a song as picked, so Song Select comes back to it.</summary>
     public void Remember(int category, int song)
     {
         if (Catalog.TryGetSong(category, song, out var picked))
-            Picked = (Catalog.HomeOf(category, picked.Descriptor.Key), picked.Descriptor.Key);
+            (Picked, PickedStars) = ((Catalog.HomeOf(category, picked.Descriptor.Key), picked.Descriptor.Key), Catalog.CourseStarOf(category));
     }
 
     public void Open(int folder) => OpenFolder = folder;
@@ -285,7 +288,7 @@ public sealed class SongSelectSession
         {
             DanSeriesPicked = series;
             DanRequested = true;
-            Picked = (Catalog.Categories[category].Key, picked.Descriptor.Key);
+            (Picked, PickedStars) = ((Catalog.Categories[category].Key, picked.Descriptor.Key), null);
         }
         else if (picked is not null && SongSelectCatalogView.BrowseOptionOf(picked.Descriptor.Key) is { } option)
             BrowsePicked = option;
@@ -412,7 +415,7 @@ public sealed class SongSelectSession
 
         // The preview plays on, unchanged, under the rainbow; the host silences it as the song's title appears (#17).
         _previews.Hold();
-        Picked = (Catalog.HomeOf(category, selection.Song), selection.Song);
+        (Picked, PickedStars) = ((Catalog.HomeOf(category, selection.Song), selection.Song), Catalog.CourseStarOf(category));
         return Selection = selection;
     }
 

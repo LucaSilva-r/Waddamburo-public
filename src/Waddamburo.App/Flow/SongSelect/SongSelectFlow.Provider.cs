@@ -257,12 +257,13 @@ internal sealed partial class SongSelectFlow
             if (host is not ProviderSongSelect { WaitForTitle: true })
                 host.Session.StartCountdown(SongSelectSeconds);
             // Where the cursor starts: a folder, or a song inside it (back from a song); else the library open last.
-            // Green's original song select returns on the closed category folder and opens onto the remembered song.
+            // Green's original song select returns on the closed category folder and opens onto the remembered song;
+            // the by-difficulty folder stays open (its own opening asks for the course and ★ again).
             var startKey = host.Catalog.Categories.ElementAtOrDefault(host.Session.StartCategory)?.Key;
             var start = host.Session.StartSong >= 0 || _openLibrary is null || startKey == SongSelectCatalogView.SearchKey
                 ? (host.Session.StartCategory, host.Session.StartSong) : (-1, -1);
             var folderReturn = Shell.Frontend.FolderFirst && start.Item1 >= 0 && start.Item2 >= 0
-                && Shell.SelectMemory.OnlineSong is null;
+                && Shell.SelectMemory.OnlineSong is null && start.Item1 != host.Session.Catalog.CourseStarCategory;
             if (folderReturn && placeCursor(loaded, host.Session, start.Item1, -1))
             {
                 movie.Publish("select.startFolder", LumenHostValue.FromNumber(loaded.Cursor));
@@ -387,6 +388,10 @@ internal sealed partial class SongSelectFlow
                 movie.PublishItem(name, index, counts is null || !listed ? LumenHostValue.Undefined : LumenHostValue.FromNumber(counts[index]), drum);
         }
         publish("stars.songs", songs);
+        var shown = catalog.CourseStarShown;
+        movie.Publish("stars.shown", shown is { } filled ? LumenHostValue.FromNumber(filled.Course * 10 + filled.Stars - 1) : LumenHostValue.Undefined);
+        movie.Publish("stars.shownOrder", shown is { } sorted ? LumenHostValue.FromNumber(sorted.Order) : LumenHostValue.Undefined);
+        movie.Publish("stars.shownDrum", shown is { Drum: > 0 } by ? LumenHostValue.FromNumber(by.Drum) : LumenHostValue.Undefined);
         for (var side = 0; side < 2; side++)
         {
             var crowns = listed && Shell.Players.JoinedSides.Contains(side) ? Shell.Crowns(side) : null;
@@ -427,7 +432,7 @@ internal sealed partial class SongSelectFlow
             return "the by-difficulty folder is not listed";
         if (drum is 1 or 2 && Shell.Players.ChoiceAccount(drum.Value - 1) is { } account)
             Shell.Select.DifficultyChoices.Keep(account, stars, order);
-        catalog.SelectCourseStar(stars / 10, stars % 10 + 1);
+        catalog.SelectCourseStar(stars / 10, stars % 10 + 1, order ?? 0, drum ?? 0);
         var category = catalog.Categories[folder];
         // Its songs' crowns are kept by place in the folder.
         foreach (var stale in _crowns.Keys.Where(key => key.Song.Folder == folder).ToArray())
