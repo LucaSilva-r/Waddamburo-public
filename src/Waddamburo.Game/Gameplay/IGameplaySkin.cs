@@ -32,11 +32,14 @@ public interface IGameplaySkin
 
     /// <summary>
     /// A lane's character on <paramref name="layer"/> (lane 0 top, 1 the second player's); <paramref name="stage"/>: it
-    /// stands in a movie the scene draws itself; <paramref name="overlays"/>: the lane's balloon and kusudama movies.
+    /// stands in a movie the scene draws itself; <paramref name="dan"/>: a dan course; <paramref name="overlays"/>: the lane's balloon and kusudama movies.
     /// Null: the skin has no character (Green's Don-chan is Green's own).
     /// </summary>
-    ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage,
+    ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, bool dan,
         (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays);
+
+    /// <summary>Whether the character stands in front of the pictures a roll sends over his backdrop; else behind them.</summary>
+    bool CharacterOverRolls => false;
 
     /// <summary>Whether the character calls this combo (up to Green: 50, then every hundred).</summary>
     bool CallsCombo(TaikoCourse course, int combo) => combo == 50 || combo > 0 && combo % 100 == 0;

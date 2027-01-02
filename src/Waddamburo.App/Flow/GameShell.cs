@@ -529,7 +529,7 @@ internal sealed partial class GameShell : IDisposable
     // --start-scene=dani-result-fail or dani-result-clear: 五級 with made-up numbers.
     private static DanCourseResult diagnosticDan(bool clear)
     {
-        var course = new DanCourse(7, "五級", "", [new("soul_gauge", [94], [97]), new("bads", [55], [44]), new("hits", [610], [640])],
+        var course = new DanCourse(7, "五級", "", [new("soul_gauge", [99], [100]), new("bads", [55], [44]), new("hits", [610], [640])],
             [new("a", 3, null, 400, []), new("b", 3, null, 400, []), new("c", 3, null, 400, [])]);
         var total = clear ? new DanProgress(100, 900, 200, 20, 400, 120, 900_000) : new DanProgress(51, 209, 37, 59, 136, 165, 646_920);
         DanSongCounts song(int goods, int oks, int bads, int rolls) => new(goods, oks, bads, rolls);

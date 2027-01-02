@@ -985,8 +985,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 LumenHostValue.FromBoolean(popped));
             // AI battle: both Dons stand in its hit-effect movie (no don3d of their own).
             _character = donStage is not null && !layers.ContainsKey("don3d")
-                ? gameplaySkin.Character(donStage.Value, lane, stage: true, _longNotes.Overlays)
-                : layers.TryGetValue("don3d", out var don3d) ? gameplaySkin.Character(don3d, lane, stage: false, _longNotes.Overlays) : null;
+                ? gameplaySkin.Character(donStage.Value, lane, stage: true, dan is not null, _longNotes.Overlays)
+                : layers.TryGetValue("don3d", out var don3d) ? gameplaySkin.Character(don3d, lane, stage: false, dan is not null, _longNotes.Overlays) : null;
             _longNotes.Character = _character;
             if (stage is not null) stage.StateChanged += state => _character?.SetGauge(state);
             _animationClock = new(chart.TimingPoints);
@@ -1260,7 +1260,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 .Select(static pair => pair.Value.Player).ToHashSet();
             _characterSlot = stage is not null
                 ? background.Count(pair => GameplaySceneComposition.Depth(pair.Key) >= 3000)
-                : Array.FindIndex(background, pair => pair.Key is "donbg" or "donbg_w_00") + 1;
+                : Math.Max(Array.FindIndex(background, static pair => pair.Key is "donbg" or "donbg_w_00"),
+                    gameplaySkin.CharacterOverRolls ? Array.FindIndex(background, static pair => pair.Key == "renda") : -1) + 1;
             _presentation = new TaikoLumenPresentation(chart, _source,
                 background.Select(pair => pair.Value),
                 foreground.Where(pair => pair.Key != flightKey).Select(pair => pair.Value),

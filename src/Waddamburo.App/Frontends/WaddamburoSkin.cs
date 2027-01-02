@@ -36,7 +36,7 @@ internal sealed class WaddamburoSkin : ISkin
         public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
             LumenSceneLayer? kusudama) => new LaneMovies();
 
-        public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) => null;
+        public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, bool dan, (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) => null;
     }
 
     // Our flight movie is a scene layer of its own: it hears note.judged and roll.hit and flies the notes itself. The
