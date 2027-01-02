@@ -31,7 +31,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
         if (Menu is not { } service || shell.Arcade.Home)
             return false;
         var escape = keys.IsDown(SdlKeyboardKey.Escape);
-        var pressed = escape && !_escapeHeld;
+        var pressed = input.TakeEscape(keys) || escape && !_escapeHeld;
         var opening = pressed && !service.IsOpen;
         _escapeHeld = escape;
         if (opening)

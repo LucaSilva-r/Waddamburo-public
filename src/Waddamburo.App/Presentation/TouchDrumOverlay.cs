@@ -105,22 +105,22 @@ internal static class TouchDrumOverlay
     private static float cornerSize => TouchDrum.BackSize * StageHeight - 14;
 
     /// <summary>The scene's own touch buttons (<see cref="TouchKey"/>): dark keycaps; "&lt;", "&gt;", "^" and "v" are
-    /// drawn as arrows, the labels named here (<see cref="ScoresKey"/>, <see cref="CoinKey"/>...) as round buttons, any other label as text.</summary>
+    /// drawn as arrows, any other label as text; a key with an icon is a round button.</summary>
     public static IEnumerable<RenderQuad> KeyQuads(OverlayPainter painter, IReadOnlyList<TouchKey> keys, ulong[] hits, ulong now)
     {
         for (var index = 0; index < Math.Min(keys.Count, TouchDrum.MaxKeys); index++)
         {
             var key = keys[index];
-            if (key.Label is ScoresKey or ScoresKeyOff or SettingsKey or CoinKey or Card1Key or Card2Key)
+            if (key.Icon is { } icon)
             {
                 // The corner row keeps 4 px from a key: 3 here make the buttons' 7.
-                var (left, pressed) = (key.X * StageWidth + 3, flash(hits[TouchDrum.KeyBase + index], now));
-                yield return key.Label switch
+                var (left, top, pressed) = (key.X * StageWidth + 3, key.Y * StageHeight + 6, flash(hits[TouchDrum.KeyBase + index], now));
+                yield return icon switch
                 {
-                    SettingsKey => backQuad(painter, left, pressed),
-                    CoinKey => coinQuad(painter, left, key.Y * StageHeight + 6, pressed),
-                    Card1Key or Card2Key => cardQuad(painter, key.Label, left, key.Y * StageHeight + 6, pressed),
-                    _ => ScoresQuad(painter, key.Label == ScoresKey, left, 6, pressed),
+                    TouchIcon.Back => backQuad(painter, left, top, pressed),
+                    TouchIcon.Coin => coinQuad(painter, left, top, pressed),
+                    TouchIcon.Card1 or TouchIcon.Card2 => cardQuad(painter, icon == TouchIcon.Card2, left, top, pressed),
+                    _ => ScoresQuad(painter, icon == TouchIcon.Scores, left, top, pressed),
                 };
                 continue;
             }
@@ -177,18 +177,9 @@ internal static class TouchDrumOverlay
 
     private static readonly (byte, byte, byte) Disabled = (144, 144, 144), Mint = (70, 199, 144);
 
-    /// <summary>A <see cref="TouchKey"/>'s label: the scores button, and greyed while the cursor is on no song.</summary>
-    public const string ScoresKey = "scores", ScoresKeyOff = "scores-off";
-
-    /// <summary>A <see cref="TouchKey"/>'s label: the attract's settings button, which looks like the back button (Escape).</summary>
-    public const string SettingsKey = "settings";
-
-    /// <summary>A <see cref="TouchKey"/>'s label: a phone's coin and card buttons in arcade mode (a card shows its label).</summary>
-    public const string CoinKey = "coin", Card1Key = "1P", Card2Key = "2P";
-
     // A yen coin.
     private static RenderQuad coinQuad(OverlayPainter painter, float x, float y, float pressed) =>
-        round(painter, CoinKey, x, y, cornerSize, Yellow, pressed, (canvas, at, unit) =>
+        round(painter, "coin", x, y, cornerSize, Yellow, pressed, (canvas, at, unit) =>
         {
             foreach (var outline in Outlines)
                 blob(canvas, at, unit, 3, 3, 34, 34, 17, outline);
@@ -200,16 +191,16 @@ internal static class TouchDrumOverlay
         });
 
     // The player's side in its colour: 1P red, 2P blue.
-    private static RenderQuad cardQuad(OverlayPainter painter, string label, float x, float y, float pressed) =>
-        round(painter, label, x, y, cornerSize, label == Card1Key ? Red : Blue, pressed, (canvas, at, unit) =>
+    private static RenderQuad cardQuad(OverlayPainter painter, bool second, float x, float y, float pressed) =>
+        round(painter, second ? "card-2p" : "card-1p", x, y, cornerSize, second ? Blue : Red, pressed, (canvas, at, unit) =>
         {
             var (cx, cy) = at(20, 20);
-            canvas.Text(label, cx, cy, 50 * unit, 34 * unit);
+            canvas.Text(second ? "2P" : "1P", cx, cy, 50 * unit, 34 * unit);
         });
 
     /// <summary>Song select's scores button: a violet button with bars.</summary>
     public static RenderQuad ScoresQuad(OverlayPainter painter, bool enabled, float x = 0, float y = 0, float pressed = 0) =>
-        round(painter, enabled ? ScoresKey : ScoresKeyOff, x, y, cornerSize, enabled ? Purple : Disabled, pressed,
+        round(painter, enabled ? "scores" : "scores-off", x, y, cornerSize, enabled ? Purple : Disabled, pressed,
             (canvas, at, unit) =>
             {
                 foreach (var outline in Outlines)
@@ -265,10 +256,10 @@ internal static class TouchDrumOverlay
 
     /// <summary>The back button (Escape): a red button with a left chevron, in the top-left corner.</summary>
     public static RenderQuad BackQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
-        backQuad(painter, x ?? 8, flash(hits[TouchDrum.Back], now));
+        backQuad(painter, x ?? 8, 6, flash(hits[TouchDrum.Back], now));
 
-    private static RenderQuad backQuad(OverlayPainter painter, float x, float pressed) =>
-        round(painter, "back", x, 6, cornerSize, Red, pressed,
+    private static RenderQuad backQuad(OverlayPainter painter, float x, float y, float pressed) =>
+        round(painter, "back", x, y, cornerSize, Red, pressed,
             (canvas, at, unit) => line(canvas, at, unit, (24, 9), (13, 20), (24, 31)));
 
     /// <summary>The keys' cursor on the back button: the red ring round it, as Green's shared parts draw it.</summary>

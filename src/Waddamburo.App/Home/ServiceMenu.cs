@@ -310,6 +310,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         () =>
         [
             new(S("service.switch.confirm"), Cyan: true),
+            // The only way back here on a phone, and it has no button.
+            .. _home && PlatformInfo.IsMobile ? [new(S("service.switch.swipe"), Cyan: true)] : (Row[])[],
             new(S("service.no"), Gap: true, Enter: _menu.Pop),
             new(S("service.yes"), Enter: () =>
             {

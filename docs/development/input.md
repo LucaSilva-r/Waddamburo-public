@@ -88,7 +88,26 @@ it and the front one enters; in who's playing? each seat's ‹ › and disc are 
 overlays (search, scores, rooms, notices) the old controls remain for now: the menu buttons for touch
 and a click as a don. On Green's screens nothing changes until they have touch layouts of their own.
 
-`--click=X:Y@TICK[,X:Y@TICK...]` clicks at a point of the 1280x720 stage at a tick (headless tests).
+### Touch in arcade mode
+
+Every screen is played on the touch drum, never by pointing (`CabinetTouch`, `GameShell.publishCabinetTouch`); the credit's
+flow moves the game. The drum is the player of the First Controller setting. Beside it, in a row at the top centre:
+
+| Screen | Buttons |
+|---|---|
+| Attract, entry | coin, 1P and 2P card |
+| Song select | coin, while a second player can join |
+| Anything else | none |
+
+The coin (never in free play) and the saved cards (only while cards are read) are for phones. Nothing shows until a
+touch, which then does nothing else; in a song it is a hit. Keys or a controller hide the controls, as do 10 seconds
+without a touch, except in a song (`TouchPresence`). The service menu itself takes taps.
+
+In both modes a swipe down from the top of the screen is Escape (`TopSwipe`): the service menu, which has no button, or
+home's menu. It starts in the top tenth, off the buttons.
+
+`--click=X:Y@TICK[,X:Y@TICK...]` clicks at a point of the 1280x720 stage at a tick (headless tests). `--touch=` is the
+same with a finger; `:down`, `:move` and `:up` after the tick script a drag.
 
 ## Song Select scrolling
 

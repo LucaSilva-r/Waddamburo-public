@@ -60,6 +60,9 @@ public sealed unsafe partial class SdlApplication : IDisposable
             // Landscape only (either way up): SDL otherwise lets a resizable window follow the phone into portrait.
             if (PlatformInfo.IsMobile)
                 SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+            // iOS: the first swipe from an edge is the game's (TopSwipe, and drumming there), the second the system's.
+            if (OperatingSystem.IsIOS())
+                SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
             // SDL goes through XWayland where the compositor lacks fifo-v1: presenting to a covered
             // window blocks there, which the loop allows for (RenderThreadReady). SDL_VIDEO_DRIVER still wins over this.
             if (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 })
@@ -92,6 +95,7 @@ public sealed unsafe partial class SdlApplication : IDisposable
                 throw sdlFailure("create the window");
             setIcon(_window);
             // The game is played with drums and keys: no pointer over the window (F4 inspect shows it).
+            showCursor |= PlatformInfo.Emulated;
             _cursorEnabled = _cursorShown = showCursor;
             _lastMouseActivity = Environment.TickCount64;
             if (showCursor) SDL_ShowCursor(); else SDL_HideCursor();

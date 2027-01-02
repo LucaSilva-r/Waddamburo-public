@@ -177,7 +177,7 @@ public sealed unsafe partial class SdlApplication
         {
             if (input.Kind is SdlInputKind.PadButton or SdlInputKind.PadTrigger
                 || input is { Kind: SdlInputKind.Key, Code: not (int)SDL_Scancode.SDL_SCANCODE_AC_BACK })
-                TouchActive = false; // played with keys or a controller: the drum gets out of the way
+                TouchPresence.Dismiss(); // played with keys or a controller: the drum gets out of the way
             if (inputDown(input) is not { } key)
                 return;
             if (key == SdlKeyboardKey.F5)
@@ -310,6 +310,7 @@ public sealed unsafe partial class SdlApplication
                     _heldInputs.Clear();
                     _fingers.Clear();
                     _dragFingers.Clear();
+                    _topSwipe.Clear();
                     _pressedKeys.Clear();
                     windowFocused = false;
                     Focused = false;
@@ -429,10 +430,23 @@ public sealed unsafe partial class SdlApplication
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_FINGER_DOWN
                     && editTouchDrum((ulong)currentEvent.tfinger.fingerID, currentEvent.tfinger.x, currentEvent.tfinger.y, true, false))
-                    TouchActive = true;
+                    TouchPresence.Touch(currentEvent.tfinger.timestamp);
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_FINGER_MOTION)
                 {
                     editTouchDrum((ulong)currentEvent.tfinger.fingerID, currentEvent.tfinger.x, currentEvent.tfinger.y, false, false);
+                    int swipeWidth, swipeHeight;
+                    if (_topSwipe.Move((ulong)currentEvent.tfinger.fingerID, currentEvent.tfinger.x, currentEvent.tfinger.y, currentEvent.tfinger.timestamp,
+                        SDL_GetWindowSize(_window, &swipeWidth, &swipeHeight) && swipeHeight > 0 ? (float)swipeWidth / swipeHeight : 16f / 9) && !OverlayOpen && !_capturing)
+                    {
+                        // What the finger was pulling lets go: nothing is pressed where it comes up.
+                        if (currentEvent.tfinger.fingerID == _pointerFinger)
+                        {
+                            _pointerFinger = null;
+                            pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Leave, currentEvent.tfinger.x, currentEvent.tfinger.y);
+                        }
+                        pendingPresses.Add(new SdlKeyPress(SdlKeyboardKey.Escape, TimeSpan.FromTicks(checked((long)(currentEvent.tfinger.timestamp / 100)))));
+                        continue;
+                    }
                     if (currentEvent.tfinger.fingerID == _pointerFinger)
                         pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, currentEvent.tfinger.x, currentEvent.tfinger.y);
                     if (_dragFingers.TryGetValue(currentEvent.tfinger.fingerID, out var last))
@@ -444,8 +458,14 @@ public sealed unsafe partial class SdlApplication
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_FINGER_DOWN)
                 {
-                    TouchActive = true;
+                    var unseen = !TouchActive;
+                    TouchPresence.Touch(currentEvent.tfinger.timestamp);
                     var code = touchCode(currentEvent.tfinger.x, currentEvent.tfinger.y);
+                    if (code < TouchDrum.Back) // not on a button: it does what it does
+                        _topSwipe.Down((ulong)currentEvent.tfinger.fingerID, currentEvent.tfinger.x, currentEvent.tfinger.y, currentEvent.tfinger.timestamp);
+                    // A cabinet's controls were hidden: this touch only brings them up (in a song it plays).
+                    if (unseen && TouchPresence is { OnlyTouched: true, Holds: false })
+                        continue;
                     // A screen that takes the pointer: a touch off the buttons is the pointer (the first finger only). Over a
                     // lane, a touch on one of the skin's buttons (its pause button) is the pointer too, not a drum hit.
                     var skinButton = !PointerInput && !OverlayOpen && _pointerFinger is null && TouchButtonAt is { } buttonAt
@@ -489,6 +509,9 @@ public sealed unsafe partial class SdlApplication
                 else if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_FINGER_UP or (uint)SDL_EventType.SDL_EVENT_FINGER_CANCELED)
                 {
                     TouchDrum.Release((ulong)currentEvent.tfinger.fingerID);
+                    _topSwipe.Up((ulong)currentEvent.tfinger.fingerID);
+                    if (TouchActive)
+                        TouchPresence.Touch(currentEvent.tfinger.timestamp);
                     if (currentEvent.tfinger.fingerID == _pointerFinger)
                     {
                         _pointerFinger = null;

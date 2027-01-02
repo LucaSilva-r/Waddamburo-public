@@ -488,7 +488,7 @@ internal sealed partial class GameShell
     // tick (publishTouch).
     private void addTouch(List<RenderQuad> top, bool buttons)
     {
-        var touch = PlatformInfo.IsMobile || Application.TouchActive;
+        var touch = touchShows;
         var touchFrom = top.Count; // the touch controls from here: each keeps to its nearest side on another stage width
         var unshifted = (From: 0, To: 0);
         if (TouchDrum.Editing && !buttons)
@@ -497,11 +497,11 @@ internal sealed partial class GameShell
         var shown = touch || Application.MouseTouchButtons;
         if (shown && !buttons)
         {
-            var attractOrBoot = _gameplay.Demo && Scenes.OnLane || startupScene();
+            var attractOrBoot = Arcade.Home && (_gameplay.Demo && Scenes.OnLane || startupScene());
             if (Application.TouchKeyboard)
                 top.Add(TouchDrumOverlay.KeyboardQuad(Painter, hits, now));
             // Not under an overlay: its touches go to the menu buttons, the drum would only cover the page.
-            // Not drawn over the boot and the attract (its demo play too): a touch anywhere there goes to the entry.
+            // At home not drawn over the boot and the attract (its demo play too): a touch anywhere there goes to the entry.
             else if (touch && !Application.OverlayOpen && !attractOrBoot && !Application.PointerInput && Application.TapPad is null && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
             {
                 // The single drum stays whole in the middle (its halves would part or overlap); the split one keeps to the sides.
@@ -560,7 +560,7 @@ internal sealed partial class GameShell
 
     // The touch buttons for what a keyboard does here that the drum can't (each presses the key the scene already reads):
     // song select's scores list, a replay's and practice's play controls (their lane drags: TouchDragArea). None under an
-    // overlay (the open scores list draws its own).
+    // overlay (the open scores list draws its own). At home; a cabinet's are CabinetTouch's.
     private int _laneButtonsTick = -60;
 
     private TouchKey[] touchKeys()
@@ -574,18 +574,15 @@ internal sealed partial class GameShell
         static TouchKey[] row(params (SdlKeyboardKey Key, string Label)[] keys) =>
             [.. keys.Select((entry, index) => key(entry.Key, entry.Label, 100 + index * 150, 8, 140, 63))];
         var corner = _performance.Visible ? toolbarEdge(true) - 158 : 1122; // the top right, left of the FPS box
-        // A round button's square with its right edge at x (KeyQuads; the corner row's buttons are as big).
-        static TouchKey roundKey(SdlKeyboardKey pressed, string label, float right) =>
-            key(pressed, label, right - TouchDrum.BackSize * 720 + 4, 0, TouchDrum.BackSize * 720 - 4, TouchDrum.BackSize * 720);
-        // The attract: the way to the settings on a touch screen (a touch anywhere else starts). None on a cabinet.
+        // The attract: the way to the settings on a touch screen (a touch anywhere else starts).
         if (InAttract || _gameplay.Demo && Scenes.OnLane)
-            return PlatformInfo.IsMobile || Arcade.Home && Application.TouchActive
-                ? [roundKey(SdlKeyboardKey.Escape, TouchDrumOverlay.SettingsKey,
+            return touchShows
+                ? [TouchKey.Round(SdlKeyboardKey.Escape, TouchIcon.Back,
                     Scenes.OnLane ? 640 + TouchDrum.BackSize * 720 / 2 : corner + 158)] : []; // over the demo: clear of its title
         // The engine's own corner row (Nijiiro): Green's round button at its end, only where the scores open.
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen && !Frontend.CornerButtons)
-            return ScoresAllowed ? [roundKey(GameActions.Key(GameAction.Scores),
-                ScoreCursor() is null ? TouchDrumOverlay.ScoresKeyOff : TouchDrumOverlay.ScoresKey, corner + 158)] : [];
+            return ScoresAllowed ? [TouchKey.Round(GameActions.Key(GameAction.Scores),
+                ScoreCursor() is null ? TouchIcon.ScoresOff : TouchIcon.Scores, corner + 158)] : [];
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)
             return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"),
                 Frontend.TakesPointer && Frontend.CornerButtons ? 1052 : corner, 8, 150, 63)];
@@ -598,22 +595,6 @@ internal sealed partial class GameShell
                 (SdlKeyboardKey.Down, Strings.T("touch.slower")), (SdlKeyboardKey.Up, Strings.T("touch.faster")),
                 .. _gameplay.CanPractise ? [(GameActions.Key(GameAction.Practise), Strings.T("touch.practise"))] : Array.Empty<(SdlKeyboardKey, string)>()]);
         return [];
-    }
-
-    // Arcade mode on a phone, which has no coin switch, card reader or keys for the saved cards: their buttons, at the left
-    // in the attract and the entry (a cabinet has the real ones).
-    private TouchKey[] cabinetKeys()
-    {
-        if (Arcade.Home || !PlatformInfo.IsMobile || Modal.IsOpen || Application.OverlayOpen || Scenes.OnLane || !flowOf(Active.Id).AcceptsCards)
-            return [];
-        var cards = Sync.Pairing?.TakesCards == true;
-        return [.. new (bool Shown, SdlKeyboardKey Key, string Label)[]
-            {
-                (Coins is not null, SdlKeyboardKey.F2, TouchDrumOverlay.CoinKey),
-                (cards && Arcade.Card1P is not null, SdlKeyboardKey.CardP1, TouchDrumOverlay.Card1Key),
-                (cards && Arcade.Card2P is not null, SdlKeyboardKey.CardP2, TouchDrumOverlay.Card2Key),
-            }.Where(static entry => entry.Shown)
-            .Select(static (entry, index) => new TouchKey(entry.Key, entry.Label, 5f / 1280, 166f / 720 + index * TouchDrum.BackSize, TouchDrum.BackSize * 720 / 1280, TouchDrum.BackSize))];
     }
 
     private string? _uploadBanner;

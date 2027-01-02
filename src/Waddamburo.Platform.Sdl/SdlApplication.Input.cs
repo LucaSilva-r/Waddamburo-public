@@ -31,7 +31,29 @@ public sealed unsafe partial class SdlApplication
 
     /// <summary>Whether the touch drum shows: a finger touched the screen since the last key or controller press
     /// (always at first on a phone).</summary>
-    public bool TouchActive { get; private set; } = PlatformInfo.IsMobile;
+    public bool TouchActive => TouchPresence.Shown(SDL_GetTicksNS());
+
+    /// <summary>The rule behind <see cref="TouchActive"/> (the game sets it for a cabinet).</summary>
+    public TouchPresence TouchPresence { get; } = new(shown: PlatformInfo.IsMobile);
+
+    /// <summary>The touch drum is player 2's (else player 1's).</summary>
+    public bool TouchDrumRight { get; set; }
+
+    private readonly TopSwipe _topSwipe = new();
+
+    /// <summary>A scripted finger (--touch=) at a place in the window (0-1): the event a real one sends.</summary>
+    public static void PushFinger(Waddamburo.Lumen.Runtime.LumenPointerKind kind, float x, float y)
+    {
+        var finger = new SDL_Event();
+        finger.type = (uint)(kind switch
+        {
+            Waddamburo.Lumen.Runtime.LumenPointerKind.Down => SDL_EventType.SDL_EVENT_FINGER_DOWN,
+            Waddamburo.Lumen.Runtime.LumenPointerKind.Up => SDL_EventType.SDL_EVENT_FINGER_UP,
+            _ => SDL_EventType.SDL_EVENT_FINGER_MOTION,
+        });
+        (finger.tfinger.timestamp, finger.tfinger.fingerID, finger.tfinger.x, finger.tfinger.y) = (SDL_GetTicksNS(), (SDL_FingerID)1, x, y);
+        SDL_PushEvent(&finger);
+    }
 
     /// <summary>The touch buttons (back, notices, search, a scene's keys) show on a desktop too: the mouse clicks them.</summary>
     public bool MouseTouchButtons { get; set; }
@@ -427,6 +449,7 @@ public sealed unsafe partial class SdlApplication
 
     private void showCursorNow(bool visible)
     {
+        visible |= PlatformInfo.Emulated; // the mouse is the finger: where it is must be seen
         if (_cursorShown == visible) return;
         _cursorShown = visible;
         if (visible) SDL_ShowCursor(); else SDL_HideCursor();
@@ -619,7 +642,7 @@ public sealed unsafe partial class SdlApplication
             TouchDrum.Favourite => SdlKeyboardKey.P, // ponytail: GameAction.Favourite's default key, as Search presses Tab
             TouchDrum.Notices => TouchNoticesKey,
             >= TouchDrum.KeyBase => input.Code - TouchDrum.KeyBase < TouchKeys.Count ? TouchKeys[input.Code - TouchDrum.KeyBase].Key : null,
-            _ => SdlInputBindings.Pads[input.Code],
+            _ => SdlInputBindings.Pads[input.Code + (TouchDrumRight ? 4 : 0)],
         }
         // An overlay's own navigation (#48): Enter, Escape and the arrows are always themselves there and a controller is
         // always a gamepad (a drum controller's bound pads first), whatever is bound; bindings only add inputs.
@@ -781,7 +804,7 @@ public sealed unsafe partial class SdlApplication
         if (free >= 0 && padNumber(which) == 0 && SDL_OpenGamepad(which) is var pad && pad is not null)
         {
             _pads[free] = (which, (IntPtr)pad);
-            TouchActive = false; // a controller to play with: the touch drum gets out of the way (a touch brings it back)
+            TouchPresence.Dismiss(); // a controller to play with: the touch drum gets out of the way (a touch brings it back)
             Console.WriteLine($"Controller pad{free + 1}: {SDL_GetGamepadName(pad)}");
         }
     }

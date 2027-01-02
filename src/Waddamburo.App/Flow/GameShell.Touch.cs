@@ -36,6 +36,10 @@ internal sealed partial class GameShell
     private bool startupScene() => Active.Id == FlowScenes.Boot || Active.Id == FlowScenes.Logo || Active.Id == FlowScenes.Title
         || Active.Id == FlowScenes.Caution || Active.Id == FlowScenes.Movie;
 
+    // The touch controls are on screen: at home always on a phone; in arcade mode after a touch (TouchPresence), or in a
+    // phone's menus.
+    private bool touchShows => Application.TouchActive || PlatformInfo.IsMobile && (Arcade.Home || Application.OverlayOpen);
+
     private void publishTouch()
     {
         // Touch screens: the menu's buttons while an overlay that takes the controls is open (settings, pause, search,
@@ -43,12 +47,13 @@ internal sealed partial class GameShell
         // always: touch_drum (auto: until a controller or keys play; off) governs the drum alone, so a player without a
         // controller still reaches every menu.
         Application.TouchDrumEnabled = Arcade.TouchDrum != TouchDrumMode.Off;
+        Application.TouchDrumRight = !Arcade.Home && Arcade.FirstControllerP2;
         // The startup screens and the attract's demo play: a touch anywhere goes on to the entry.
         var startup = startupScene() || _gameplay.Demo && Scenes.OnLane;
         // A game's screens that only wait for a don: a tap anywhere is one, no drum over them. Retry, dan select, the reward
         // shop, the tutorials and the AI story (rims page, the face confirms) and the arcade's entry and song select need
-        // both: they keep the drum.
-        Application.TapPad = startup ? 1 : flowOf(Active.Id).TakesPointer || Scenes.OnLane ? null
+        // both: they keep the drum. In arcade mode every screen does (publishCabinetTouch).
+        Application.TapPad = !Arcade.Home ? null : startup ? 1 : flowOf(Active.Id).TakesPointer || Scenes.OnLane ? null
             : Active.Id == FlowScenes.Result || Active.Id == FlowScenes.GameOver || Active.Id == FlowScenes.AiRemind
                 || Active.Id == FlowScenes.AiRankUp || Active.Id == FlowScenes.AiReward ? 1 : null;
         SdlDonRenderer.ResolutionScale = Arcade.DonResolution / 100f;
@@ -68,6 +73,13 @@ internal sealed partial class GameShell
         // Waddamburo's own screens draw their buttons (pause, search, notices, scores, an overlay's close): the touch ones
         // are Green's. They stay over a lane (the touch drum) and under an overlay that does not take the pointer.
         updatePointerModes();
+        Application.TouchPresence.OnlyTouched = !Arcade.Home;
+        Application.TouchPresence.Holds = Scenes.OnLane && !_gameplay.Demo || Application.OverlayOpen || Application.PointerInput;
+        if (!Arcade.Home && !Application.OverlayOpen)
+        {
+            publishCabinetTouch();
+            return;
+        }
         // Green's song select and entry draw the top-right buttons in their movie (songTool_*: ResolveSurface).
         var movieTools = Frontend.CornerButtons && (greenListActive() || providerEntry()) && !Application.OverlayOpen;
         var taikOnline = taikOnlinePage();
@@ -87,8 +99,7 @@ internal sealed partial class GameShell
         var attract = startup && !Application.OverlayOpen;
         // In Green's top-right row, a skin's panel (notices, leaderboard) has its own close there: no back over it.
         Application.TouchBack = !skinButtons && !attract && !(lane && Active.Player.HasButtons)
-            && !(ours && Application.OverlayOpen && _skinOverlay)
-            && !(Scenes.OnLane && !Arcade.Home && !Application.OverlayOpen); // it opens a cabinet's menu, which ends the credit: not by a stray hit
+            && !(ours && Application.OverlayOpen && _skinOverlay);
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         Application.TouchFavourite = Application.TouchSearch && Arcade.Home; // favourites are home only
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
@@ -100,12 +111,11 @@ internal sealed partial class GameShell
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
         // Green and Nijiiro at home: their buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own); not
         // over a lane, where Escape pauses (the back arrow there is for touch).
-        var touch = PlatformInfo.IsMobile || Application.TouchActive;
         // Nor over the results, whose top right they covered (an overlay opened there has them).
         Application.MouseTouchButtons = ours && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane
             && (Active.Id != FlowScenes.Result || Application.OverlayOpen);
-        var buttons = touch || Application.MouseTouchButtons;
-        Application.TouchKeys = [.. !skinButtons && buttons ? touchKeys() : [], .. cabinetKeys()];
+        var buttons = touchShows || Application.MouseTouchButtons;
+        Application.TouchKeys = !skinButtons && buttons ? touchKeys() : [];
         // Green: its screens' titles are at the top left, so the corner buttons go in one row at the top right, left of
         // the scene's key there (Scores); the notices' toasts move down under it. Over a lane the song's title is at the
         // top right: the back button (all there is there) goes to the top left.
@@ -113,13 +123,35 @@ internal sealed partial class GameShell
         // Over a lane the corners get hit by mistake while drumming: the back button goes to the top centre.
         TouchDrum.BackCentred = Scenes.OnLane || results;
         TouchDrum.RowRight = ours && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f
-            : !Arcade.Home && ours ? 1160 / 1280f // left of a cabinet's timer
             : _performance.Visible ? toolbarEdge(true) / 1280f : 1; // left of the FPS box
         TouchDrum.TopTaken = TouchDrum.TopRightRow && buttons
             && (movieTools || Application.TouchBack && !results || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;
         // A review's lane drags (not while practice plays live: the drum is played there).
         Application.TouchDragArea = _gameplay.Reviewing && !_gameplay.Attempting && !Application.OverlayOpen
             ? new System.Drawing.RectangleF(0, 150f / 720, 1, 200f / 720) : null;
+    }
+
+    // Arcade mode: the drum everywhere, and CabinetTouch's buttons alone.
+    private void publishCabinetTouch()
+    {
+        Application.TouchBack = Application.TouchSearch = Application.TouchFavourite = Application.TouchNotices = false;
+        Application.TouchKeyboard = Application.MouseTouchButtons = false;
+        Application.TouchDragArea = null;
+        (TouchDrum.TopRightRow, TouchDrum.BackCentred, TouchDrum.RowRight, TouchDrum.TopTaken) = (false, false, 1, 0);
+        if (!touchShows || Modal.IsOpen)
+        {
+            Application.TouchKeys = [];
+            return;
+        }
+        var flow = flowOf(Active.Id);
+        // Who can still pay to join: anyone before the credit, the second player up to the song being picked.
+        var joins = flow.AcceptsCards || Active.Id == FlowScenes.Entry
+            || Active.Id == FlowScenes.SongSelect && !Credit.AiBattle && PlayRequests.Pending is null;
+        var cards = PlatformInfo.IsMobile && flow.AcceptsCards && Sync.Pairing?.TakesCards == true;
+        Application.TouchKeys = CabinetTouch.Buttons(new(
+            TakesCoins: PlatformInfo.IsMobile && Coins is not null && joins && Players.JoinedSides.Count < 2,
+            Card1: cards && Arcade.Card1P is not null,
+            Card2: cards && Arcade.Card2P is not null));
     }
 
     private void tickCards()

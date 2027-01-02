@@ -16,6 +16,7 @@ internal sealed class InputLatches
     private int? _drumSide;
     private bool _skip;
     private bool _attract;
+    private bool _escape;
     private int _coins, _services;
     private readonly HashSet<SdlKeyboardKey> _presses = [];
     private ImmutableHashSet<SdlKeyboardKey> _heldLastTick = [];
@@ -30,6 +31,7 @@ internal sealed class InputLatches
         _drumSide ??= drumSide(keyboard.Presses);
         _skip |= keyboard.Presses.Any(static press => press.Key == SdlKeyboardKey.Space);
         _attract |= keyboard.Presses.Any(static press => press.Key == SdlKeyboardKey.F1);
+        _escape |= keyboard.Presses.Any(static press => press.Key == SdlKeyboardKey.Escape);
         _presses.UnionWith(keyboard.Presses.Select(static press => press.Key));
         _coins += keyboard.Presses.Count(static press => press.Key == SdlKeyboardKey.F2);
         _services += keyboard.Presses.Count(static press => press.Key == SdlKeyboardKey.F3);
@@ -43,8 +45,16 @@ internal sealed class InputLatches
             _skip || keys.Presses.Any(static press => press.Key == SdlKeyboardKey.Space),
             _attract || keys.Presses.Any(static press => press.Key == SdlKeyboardKey.F1));
         _drumSide = null;
-        _skip = _attract = false;
+        _skip = _attract = _escape = false;
         return presses;
+    }
+
+    /// <summary>Escape was pressed since the last tick, held or not (a swipe down from the top is only a press). Before <see cref="Take"/>.</summary>
+    public bool TakeEscape(SdlKeyboardSnapshot keys)
+    {
+        var pressed = _escape || keys.Presses.Any(static press => press.Key == SdlKeyboardKey.Escape);
+        _escape = false;
+        return pressed;
     }
 
     /// <summary>

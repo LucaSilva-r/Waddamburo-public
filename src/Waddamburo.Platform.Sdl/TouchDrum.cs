@@ -214,11 +214,23 @@ public static class TouchDrum
     }
 }
 
+/// <summary>A round touch button's picture.</summary>
+public enum TouchIcon { Back, Scores, ScoresOff, Coin, Card1, Card2 }
+
 /// <summary>
 /// A scene's own touch button (the scores list, replays, practice): a touch on it presses <see cref="Key"/>, held while the
-/// finger stays (held arrows scrub). The rectangle is in stage coordinates (0-1); <see cref="Label"/> is drawn on it.
+/// finger stays (held arrows scrub). The rectangle is in stage coordinates (0-1); <see cref="Label"/> is drawn on it, or
+/// it is a round button with an <see cref="Icon"/>.
 /// </summary>
-public readonly record struct TouchKey(SdlKeyboardKey Key, string Label, float X, float Y, float Width, float Height)
+public readonly record struct TouchKey(SdlKeyboardKey Key, string Label, float X, float Y, float Width, float Height, TouchIcon? Icon = null)
 {
+    /// <summary>A round button along the stage's top, as big as the back button; <paramref name="right"/> is its square's
+    /// right edge in 1280-stage pixels.</summary>
+    public static TouchKey Round(SdlKeyboardKey key, TouchIcon icon, float right)
+    {
+        const float size = TouchDrum.BackSize * 720;
+        return new(key, "", (right - size + 4) / 1280, 0, (size - 4) / 1280, TouchDrum.BackSize, icon);
+    }
+
     public bool Contains(float x, float y) => x >= X && x < X + Width && y >= Y && y < Y + Height;
 }

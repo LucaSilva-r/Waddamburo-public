@@ -391,6 +391,9 @@ internal sealed partial class GameShell
     {
         var menu = _home.MenuOpen || CustomUploadPrompt.IsOpen;
         var (scores, inbox) = updatePointerModes();
+        if (ScriptedTouches.TryGetValue(Tick, out var touches))
+            foreach (var touch in touches)
+                SdlApplication.PushFinger(touch.Kind, touch.X / 1280, touch.Y / 720);
         Application.TakePointerEvents(ScriptedClicks.TryGetValue(Tick, out var clicks) ? [.. clicks] : []);
         var overButton = Modal.IsOpen ? Modal.Skinned && Modal.Movie!.Scene.Player.PointerOverButton
             : menu || PromptMenu is not null ? SettingsMovie?.Scene.Player.PointerOverButton == true
@@ -435,7 +438,8 @@ internal sealed partial class GameShell
         // A held direction already plays one Ka per passing board. SDL repeats would add unrelated hits.
         Application.ContinuousNavigation = scrollListActive() && !builtIn && SongSelectFlow.BrowsingSongList;
         Application.PointerInput = builtIn || pointer || taikOnlinePage()
-            || flowOf(Active.Id).TakesPointer && !Scenes.OnLane && Active.Id != FlowScenes.Boot
+            // A cabinet's touch screen is its drum (CabinetTouch).
+            || Arcade.Home && flowOf(Active.Id).TakesPointer && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
         // A skinned overlay up takes it: the menus' movie, or the leaderboard's.
         var scores = !menu && _scores.Skinned;
@@ -542,6 +546,9 @@ internal sealed partial class GameShell
 
     /// <summary>--click=X:Y@TICK[,X:Y@TICK...]: a click at a 1280-stage point at the tick (headless pointer tests).</summary>
     private static readonly Dictionary<int, List<LumenPointerEvent>> ScriptedClicks = parseClicks(CommandLine("--click="));
+
+    /// <summary>--touch=, as --click=: a finger on the screen, through the same events as a real one (the window 16:9).</summary>
+    private static readonly Dictionary<int, List<LumenPointerEvent>> ScriptedTouches = parseClicks(CommandLine("--touch="));
 
     // X:Y@TICK clicks there; X:Y@TICK:down, :move or :up is only that (a scripted drag).
     private static Dictionary<int, List<LumenPointerEvent>> parseClicks(string? option)
