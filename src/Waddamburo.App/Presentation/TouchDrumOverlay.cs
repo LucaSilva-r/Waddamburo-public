@@ -105,16 +105,18 @@ internal static class TouchDrumOverlay
     private static float cornerSize => TouchDrum.BackSize * StageHeight - 14;
 
     /// <summary>The scene's own touch buttons (<see cref="TouchKey"/>): dark keycaps; "&lt;", "&gt;", "^" and "v" are
-    /// drawn as arrows, <see cref="ScoresKey"/> as the round scores button, any other label as text.</summary>
+    /// drawn as arrows, <see cref="ScoresKey"/> and <see cref="SettingsKey"/> as round buttons, any other label as text.</summary>
     public static IEnumerable<RenderQuad> KeyQuads(OverlayPainter painter, IReadOnlyList<TouchKey> keys, ulong[] hits, ulong now)
     {
         for (var index = 0; index < Math.Min(keys.Count, TouchDrum.MaxKeys); index++)
         {
             var key = keys[index];
-            if (key.Label is ScoresKey or ScoresKeyOff)
+            if (key.Label is ScoresKey or ScoresKeyOff or SettingsKey)
             {
-                // Its square ends the corner row, which keeps 4 px from a key: 3 here make the buttons' 7.
-                yield return ScoresQuad(painter, key.Label == ScoresKey, key.X * StageWidth + 3, 6, flash(hits[TouchDrum.KeyBase + index], now));
+                // The corner row keeps 4 px from a key: 3 here make the buttons' 7.
+                var (left, pressed) = (key.X * StageWidth + 3, flash(hits[TouchDrum.KeyBase + index], now));
+                yield return key.Label == SettingsKey ? backQuad(painter, left, pressed)
+                    : ScoresQuad(painter, key.Label == ScoresKey, left, 6, pressed);
                 continue;
             }
             float w = key.Width * StageWidth, h = key.Height * StageHeight - Drop;
@@ -172,6 +174,9 @@ internal static class TouchDrumOverlay
 
     /// <summary>A <see cref="TouchKey"/>'s label: the scores button, and greyed while the cursor is on no song.</summary>
     public const string ScoresKey = "scores", ScoresKeyOff = "scores-off";
+
+    /// <summary>A <see cref="TouchKey"/>'s label: the attract's settings button, which looks like the back button (Escape).</summary>
+    public const string SettingsKey = "settings";
 
     /// <summary>Song select's scores button: a violet button with bars.</summary>
     public static RenderQuad ScoresQuad(OverlayPainter painter, bool enabled, float x = 0, float y = 0, float pressed = 0) =>
@@ -231,7 +236,10 @@ internal static class TouchDrumOverlay
 
     /// <summary>The back button (Escape): a red button with a left chevron, in the top-left corner.</summary>
     public static RenderQuad BackQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
-        round(painter, "back", x ?? 8, 6, cornerSize, Red, flash(hits[TouchDrum.Back], now),
+        backQuad(painter, x ?? 8, flash(hits[TouchDrum.Back], now));
+
+    private static RenderQuad backQuad(OverlayPainter painter, float x, float pressed) =>
+        round(painter, "back", x, 6, cornerSize, Red, pressed,
             (canvas, at, unit) => line(canvas, at, unit, (24, 9), (13, 20), (24, 31)));
 
     /// <summary>The keys' cursor on the back button: the red ring round it, as Green's shared parts draw it.</summary>

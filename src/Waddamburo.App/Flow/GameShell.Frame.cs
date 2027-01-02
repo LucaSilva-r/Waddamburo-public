@@ -574,17 +574,18 @@ internal sealed partial class GameShell
         static TouchKey[] row(params (SdlKeyboardKey Key, string Label)[] keys) =>
             [.. keys.Select((entry, index) => key(entry.Key, entry.Label, 100 + index * 150, 8, 140, 63))];
         var corner = _performance.Visible ? toolbarEdge(true) - 158 : 1122; // the top right, left of the FPS box
+        // A round button's square with its right edge at x (KeyQuads; the corner row's buttons are as big).
+        static TouchKey roundKey(SdlKeyboardKey pressed, string label, float right) =>
+            key(pressed, label, right - TouchDrum.BackSize * 720 + 4, 0, TouchDrum.BackSize * 720 - 4, TouchDrum.BackSize * 720);
         // The attract: the way to the settings on a touch screen (a touch anywhere else starts). None on a cabinet.
         if (InAttract || _gameplay.Demo && Scenes.OnLane)
             return PlatformInfo.IsMobile || Arcade.Home && Application.TouchActive
-                ? [key(SdlKeyboardKey.Escape, Strings.T("menu.settings"), Scenes.OnLane ? 565 : corner, 8, 150, 63)] : []; // over the demo: clear of its title
+                ? [roundKey(SdlKeyboardKey.Escape, TouchDrumOverlay.SettingsKey,
+                    Scenes.OnLane ? 640 + TouchDrum.BackSize * 720 / 2 : corner + 158)] : []; // over the demo: clear of its title
         // The engine's own corner row (Nijiiro): Green's round button at its end, only where the scores open.
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen && !Frontend.CornerButtons)
-        {
-            var size = TouchDrum.BackSize * 720;
-            return ScoresAllowed ? [key(GameActions.Key(GameAction.Scores), ScoreCursor() is null ? TouchDrumOverlay.ScoresKeyOff : TouchDrumOverlay.ScoresKey,
-                corner + 158 - size + 4, 0, size - 4, size)] : [];
-        }
+            return ScoresAllowed ? [roundKey(GameActions.Key(GameAction.Scores),
+                ScoreCursor() is null ? TouchDrumOverlay.ScoresKeyOff : TouchDrumOverlay.ScoresKey, corner + 158)] : [];
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)
             return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"),
                 Frontend.TakesPointer && Frontend.CornerButtons ? 1052 : corner, 8, 150, 63)];
