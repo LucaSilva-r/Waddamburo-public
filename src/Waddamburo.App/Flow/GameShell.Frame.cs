@@ -609,11 +609,11 @@ internal sealed partial class GameShell
         var cards = Sync.Pairing?.TakesCards == true;
         return [.. new (bool Shown, SdlKeyboardKey Key, string Label)[]
             {
-                (Coins is not null, SdlKeyboardKey.F2, "service.button.coin"),
-                (cards && Arcade.Card1P is not null, SdlKeyboardKey.CardP1, "service.button.card_1p"),
-                (cards && Arcade.Card2P is not null, SdlKeyboardKey.CardP2, "service.button.card_2p"),
+                (Coins is not null, SdlKeyboardKey.F2, TouchDrumOverlay.CoinKey),
+                (cards && Arcade.Card1P is not null, SdlKeyboardKey.CardP1, TouchDrumOverlay.Card1Key),
+                (cards && Arcade.Card2P is not null, SdlKeyboardKey.CardP2, TouchDrumOverlay.Card2Key),
             }.Where(static entry => entry.Shown)
-            .Select(static (entry, index) => new TouchKey(entry.Key, Strings.T(entry.Label), 8f / 1280, (172 + index * 74) / 720f, 146f / 1280, 66f / 720))];
+            .Select(static (entry, index) => new TouchKey(entry.Key, entry.Label, 5f / 1280, 166f / 720 + index * TouchDrum.BackSize, TouchDrum.BackSize * 720 / 1280, TouchDrum.BackSize))];
     }
 
     private string? _uploadBanner;
