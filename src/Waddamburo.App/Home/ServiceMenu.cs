@@ -575,7 +575,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                     Enter: chooseFrontend, Colour: static () => OverlayMenu.Green, Hint: S("service.frontend.hint")),
             ],
             // Waddamburo's frontend is home only: no arcade mode to switch to.
-            .. SwitchMode is null || PlatformInfo.IsMobile || _settings.WaddamburoFrontend ? (Row[])[] :
+            .. SwitchMode is null || _settings.WaddamburoFrontend ? (Row[])[] :
             [
                 new(S("service.game_mode"), 400, () => $"{{{S(_home ? "service.game_mode.home" : "service.game_mode.arcade")}}}", 560, Enter: confirmMode, Colour: static () => OverlayMenu.Green,
                     Hint: S("service.game_mode.hint")),

@@ -8,7 +8,7 @@ Use left and right when you aren't editing a value to jump between sections. The
 
 | Section | Settings and actions | Submenus |
 | --- | --- | --- |
-| General | Language, Song Titles, Notifications, Texture language on Green, version, available update, clock, frontend switch, Game Mode on non-mobile Green, AppImage desktop entry or Switch forwarder where supported | |
+| General | Language, Song Titles, Notifications, Texture language on Green, version, available update, clock, frontend switch, Game Mode on Green and Nijiiro (phones too), AppImage desktop entry or Switch forwarder where supported | |
 | Gameplay | Auto Play, Audio Offset, Input Offset, Timing Indicator, Green's Timer Freeze, arcade Number of Stages, Calibrate Audio from Home song selection | Song Select on Green, Background Video and Lyrics on the stock skin |
 | Controls | Mouse Controls, Drum Debounce, Retry Hold, Green's Mouse Buttons | Controller, Drum Pad Bindings, Button Bindings, Banapass Cards, Touch Drum on mobile, I/O Test |
 | Sound | Master, music, drum, effects, voice, menu and attract volumes, stereo panning, mute in background, drum sound in songs | Advanced Audio |

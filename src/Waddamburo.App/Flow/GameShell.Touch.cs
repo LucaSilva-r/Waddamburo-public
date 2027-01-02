@@ -87,7 +87,8 @@ internal sealed partial class GameShell
         var attract = startup && !Application.OverlayOpen;
         // In Green's top-right row, a skin's panel (notices, leaderboard) has its own close there: no back over it.
         Application.TouchBack = !skinButtons && !attract && !(lane && Active.Player.HasButtons)
-            && !(ours && Application.OverlayOpen && _skinOverlay);
+            && !(ours && Application.OverlayOpen && _skinOverlay)
+            && !(Scenes.OnLane && !Arcade.Home && !Application.OverlayOpen); // it opens a cabinet's menu, which ends the credit: not by a stray hit
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         Application.TouchFavourite = Application.TouchSearch && Arcade.Home; // favourites are home only
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
@@ -104,7 +105,7 @@ internal sealed partial class GameShell
         Application.MouseTouchButtons = ours && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane
             && (Active.Id != FlowScenes.Result || Application.OverlayOpen);
         var buttons = touch || Application.MouseTouchButtons;
-        Application.TouchKeys = !skinButtons && buttons ? touchKeys() : [];
+        Application.TouchKeys = [.. !skinButtons && buttons ? touchKeys() : [], .. cabinetKeys()];
         // Green: its screens' titles are at the top left, so the corner buttons go in one row at the top right, left of
         // the scene's key there (Scores); the notices' toasts move down under it. Over a lane the song's title is at the
         // top right: the back button (all there is there) goes to the top left.
@@ -112,6 +113,7 @@ internal sealed partial class GameShell
         // Over a lane the corners get hit by mistake while drumming: the back button goes to the top centre.
         TouchDrum.BackCentred = Scenes.OnLane || results;
         TouchDrum.RowRight = ours && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f
+            : !Arcade.Home && ours ? 1160 / 1280f // left of a cabinet's timer
             : _performance.Visible ? toolbarEdge(true) / 1280f : 1; // left of the FPS box
         TouchDrum.TopTaken = TouchDrum.TopRightRow && buttons
             && (movieTools || Application.TouchBack && !results || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;

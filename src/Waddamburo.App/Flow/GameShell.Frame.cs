@@ -600,6 +600,22 @@ internal sealed partial class GameShell
         return [];
     }
 
+    // Arcade mode on a phone, which has no coin switch, card reader or keys for the saved cards: their buttons, at the left
+    // in the attract and the entry (a cabinet has the real ones).
+    private TouchKey[] cabinetKeys()
+    {
+        if (Arcade.Home || !PlatformInfo.IsMobile || Modal.IsOpen || Application.OverlayOpen || Scenes.OnLane || !flowOf(Active.Id).AcceptsCards)
+            return [];
+        var cards = Sync.Pairing?.TakesCards == true;
+        return [.. new (bool Shown, SdlKeyboardKey Key, string Label)[]
+            {
+                (Coins is not null, SdlKeyboardKey.F2, "service.button.coin"),
+                (cards && Arcade.Card1P is not null, SdlKeyboardKey.CardP1, "service.button.card_1p"),
+                (cards && Arcade.Card2P is not null, SdlKeyboardKey.CardP2, "service.button.card_2p"),
+            }.Where(static entry => entry.Shown)
+            .Select(static (entry, index) => new TouchKey(entry.Key, Strings.T(entry.Label), 8f / 1280, (172 + index * 74) / 720f, 146f / 1280, 66f / 720))];
+    }
+
     private string? _uploadBanner;
     private (SceneId, SongKey?, SongKey?, bool, bool, bool, bool, bool)? _uploadBannerContext;
     private int _uploadBannerTick = -60;
