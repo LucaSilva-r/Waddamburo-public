@@ -103,7 +103,7 @@
   "settings.random_song_folder": "Random Song Spine",
   "settings.random_song_folder.hint": "Song Select gets a spine that flips through song titles and picks a random song each time you open it. Not in the original.",
   "settings.autoplay": "Auto Play",
-  "settings.autoplay.hint": "Songs play themselves, as a replay you can pause, seek and speed up. Nothing is saved.",
+  "settings.autoplay.hint": "Songs play themselves. In home mode you can pause, seek and speed them up. Nothing is saved or uploaded.",
   "settings.dev_autoplay": "Autoplay P1 (live)",
   "settings.dev_autoplay.hint": "Development builds: your lane plays itself live, as if you pressed the keys (not a replay). Nothing is saved.",
   "settings.dev_no_focus_pause": "Keep playing unfocused",

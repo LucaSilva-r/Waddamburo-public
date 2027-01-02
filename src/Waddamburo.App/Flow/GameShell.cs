@@ -181,7 +181,7 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>The score database and the server side (uploads, bests, rankings, cabinet pairing).</summary>
     public ScoreSync Sync { get; }
 
-    /// <summary>Songs play themselves: --autoplay, or the home setting (not in an online match).</summary>
+    /// <summary>Songs play themselves: --autoplay, or the setting (not in an online match). At home as a review, on a cabinet live; never saved.</summary>
     /// <summary>Home with the arcade HUD off: no timer, song number or free-play line (they don't count there).</summary>
     /// <summary>The active scene and its mode, for the log: "gameplay (AI battle, dev autoplay)".</summary>
     public string DescribeScene()
@@ -211,7 +211,7 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>The skin editor (--skin) runs this game as its live preview: plays count for nothing, the window may lose focus.</summary>
     public bool SkinEditing => _editorLink is not null;
 
-    public bool Autoplay => Options.Autoplay || (Arcade.Home && Arcade.Autoplay && Match?.InSong != true);
+    public bool Autoplay => Options.Autoplay || (Arcade.Autoplay && Match?.InSong != true);
 
     /// <summary>The accounts stored on this PC (home mode; empty in arcade).</summary>
     public AccountBook? Accounts => Arcade.Home ? Options.Accounts : null;

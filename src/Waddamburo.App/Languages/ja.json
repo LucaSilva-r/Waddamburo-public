@@ -103,7 +103,7 @@
   "settings.random_song_folder": "ランダム曲",
   "settings.random_song_folder.hint": "曲選択: 曲名がくるくる変わり、開くたびにランダムな曲をえらぶ背表紙を追加します。オリジナルにはありません。",
   "settings.autoplay": "オート演奏",
-  "settings.autoplay.hint": "曲が自動で演奏されます。リプレイのように一時停止・シーク・速度変更ができます。スコアは保存されません。",
+  "settings.autoplay.hint": "曲が自動で演奏されます。ホームモードでは一時停止・シーク・速度変更ができます。スコアは保存も送信もされません。",
   "settings.dev_autoplay": "オートプレイ 1P（ライブ）",
   "settings.dev_autoplay.hint": "開発ビルドのみ：自分のレーンを自動で演奏します（リプレイではありません）。保存されません。",
   "settings.dev_no_focus_pause": "非アクティブでも続行",

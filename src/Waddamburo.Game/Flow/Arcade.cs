@@ -409,8 +409,8 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # autoplay (also in the Settings menu, home only): every song plays itself, as a replay you can pause, seek and
-        # speed up; nothing is saved.
+        # autoplay (also in the Settings menu): every song plays itself, at home as a replay you can pause, seek and
+        # speed up; nothing is saved or uploaded.
         autoplay = false
 
         """,
